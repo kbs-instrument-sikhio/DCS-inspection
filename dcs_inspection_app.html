@@ -1,0 +1,1533 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<title>ตรวจเช็คระบบ DCS ประจำวัน</title>
+<style>
+  :root{
+    --blue:#3b6fe0;
+    --blue-dark:#2c56b8;
+    --bg:#eef1f8;
+    --card:#ffffff;
+    --field:#f1f3f9;
+    --text:#1c2333;
+    --muted:#6b7385;
+    --ok:#1f9d55;
+    --bad:#d64545;
+    --border:#e3e7f1;
+    --brand:#14436e;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans Thai",sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    -webkit-tap-highlight-color:transparent;
+  }
+  #app{
+    max-width:480px;
+    margin:0 auto;
+    min-height:100vh;
+    background:var(--bg);
+    padding-bottom:88px;
+    position:relative;
+  }
+  header.topbar{
+    background:linear-gradient(135deg,#14436e,#1b568a);
+    color:#fff;
+    padding:16px 16px 20px;
+    border-bottom:none;
+    border-radius:0 0 22px 22px;
+    position:sticky;
+    top:0;
+    z-index:5;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+  }
+  header.topbar .topbar-left{ display:flex; align-items:center; gap:10px; min-width:0; }
+  header.topbar .topbar-icon{
+    width:34px;height:34px;border-radius:10px;flex:none;
+    background:rgba(255,255,255,.16);
+    display:flex;align-items:center;justify-content:center;
+    font-size:17px;
+    overflow:hidden;
+  }
+  header.topbar .topbar-icon-img{
+    width:100%;height:100%;object-fit:cover;display:block;
+  }
+  header.topbar h1{
+    font-size:15px;
+    margin:0;
+    font-weight:700;
+    line-height:1.35;
+  }
+  header.topbar .btn-refresh-icon{
+    width:34px;height:34px;border-radius:10px;flex:none;
+    background:rgba(255,255,255,.16);
+    border:none;color:#fff;
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;
+  }
+  header.topbar .btn-refresh-icon svg{ width:18px;height:18px; }
+  header.topbar .btn-refresh-icon.spin svg{ animation:spin_ .7s linear; }
+  @keyframes spin_{ from{transform:rotate(0deg);} to{transform:rotate(360deg);} }
+  .setup-banner{
+    margin:12px 16px 0;
+    background:#fff4e0;
+    border:1px solid #f4d38c;
+    color:#8a5a00;
+    padding:10px 12px;
+    border-radius:10px;
+    font-size:12.5px;
+    line-height:1.5;
+  }
+  main{ padding:14px 16px 8px; }
+  .view{ display:none; }
+  .view.active{ display:block; }
+
+  .card{
+    background:var(--card);
+    border-radius:14px;
+    padding:16px;
+    margin-bottom:14px;
+    box-shadow:0 1px 3px rgba(20,30,60,0.06);
+    border:1px solid var(--border);
+  }
+  .card h2{
+    font-size:14.5px;
+    margin:0 0 14px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    color:var(--text);
+  }
+  .card h2 .dot{
+    width:22px;height:22px;border-radius:7px;
+    background:#e7edff;color:var(--blue);
+    display:flex;align-items:center;justify-content:center;
+    font-size:12px;flex:none;
+  }
+  .card p.hint{
+    font-size:12px;
+    color:var(--muted);
+    margin:-8px 0 14px;
+    line-height:1.5;
+  }
+
+  label{
+    display:block;
+    font-size:13px;
+    font-weight:600;
+    margin:0 0 6px;
+    color:var(--text);
+  }
+  label .req{ color:var(--bad); }
+  .field{ margin-bottom:14px; }
+  .field:last-child{ margin-bottom:0; }
+
+  select, input[type=text], input[type=number], input[type=date], textarea{
+    width:100%;
+    background:var(--field);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:11px 12px;
+    font-size:14.5px;
+    color:var(--text);
+    font-family:inherit;
+    appearance:none;
+    -webkit-appearance:none;
+  }
+  select:disabled, input:disabled{ opacity:.55; }
+  textarea{ resize:vertical; min-height:64px; }
+  select{
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'><path d='M1 1l6 6 6-6' stroke='%236b7385' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+    background-repeat:no-repeat;
+    background-position:right 12px center;
+    padding-right:32px;
+  }
+  input:focus, select:focus, textarea:focus{
+    outline:none;
+    border-color:var(--blue);
+    background:#fff;
+  }
+  .hint-small{ font-size:11.5px; color:var(--muted); margin-top:5px; }
+
+  .check-row{
+    display:flex;
+    gap:10px;
+    background:var(--field);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:12px;
+    align-items:flex-start;
+  }
+  .check-row + .check-row{ margin-top:10px; }
+  .check-row input[type=checkbox]{
+    width:20px;height:20px;flex:none;margin-top:1px;accent-color:var(--blue);
+  }
+  .check-row .txt strong{ display:block; font-size:14px; margin-bottom:2px; }
+  .check-row .txt span{ font-size:12px; color:var(--muted); line-height:1.5; }
+
+  .row2{ display:flex; gap:10px; }
+  .row2 .field{ flex:1; }
+
+  .btnbar{ display:flex; gap:10px; margin-top:4px; }
+  button{
+    font-family:inherit;
+    font-size:14.5px;
+    font-weight:700;
+    border-radius:11px;
+    padding:13px 14px;
+    border:none;
+    cursor:pointer;
+  }
+  .btn-cancel{ flex:1; background:var(--field); color:var(--text); border:1px solid var(--border); }
+  .btn-submit{ flex:2; background:var(--blue); color:#fff; }
+  .btn-submit:disabled{ opacity:.6; }
+  .btn-refresh{
+    background:none;border:1px solid var(--border);color:var(--blue);
+    font-size:12.5px;padding:7px 12px;border-radius:20px;font-weight:600;
+  }
+
+  .report-send-box{ margin-bottom:14px; }
+  .btn-report{
+    width:100%; background:var(--brand,#14436e); color:#fff; border:none;
+    font-size:13.5px; font-weight:700; border-radius:12px; padding:12px 14px;
+    cursor:pointer; font-family:inherit;
+  }
+  .btn-report:disabled{ opacity:.6; }
+
+  .status-msg{
+    margin-top:12px; padding:10px 12px; border-radius:10px; font-size:13px; display:none;
+  }
+  .status-msg.ok{ display:block; background:#e7f7ec; color:var(--ok); }
+  .status-msg.err{ display:block; background:#fdeceb; color:var(--bad); }
+  .status-msg.loading{ display:block; background:#eef1f8; color:var(--muted); }
+
+  /* Today / History views */
+  .view-header{
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom:12px;
+  }
+  .view-header h2{ font-size:16px; margin:0; }
+  .filters{ display:flex; gap:8px; margin-bottom:12px; }
+  .filters select, .filters input{ font-size:13px; padding:9px 10px; }
+
+  .group-title{
+    font-size:12.5px; font-weight:700; color:var(--muted);
+    margin:16px 0 8px; text-transform:uppercase; letter-spacing:.03em;
+  }
+  .group-title:first-child{ margin-top:0; }
+
+  .checklist-item{
+    background:var(--card); border:1px solid var(--border); border-radius:12px;
+    padding:11px 13px; margin-bottom:8px; display:flex; align-items:center; gap:10px;
+  }
+  .checklist-item.clickable{ cursor:pointer; -webkit-tap-highlight-color:rgba(59,111,224,0.15); }
+  .checklist-item.clickable:active{ background:#eef2fe; border-color:var(--blue); }
+  .checklist-item .meta{ flex:1; min-width:0; }
+  .checklist-item .meta .name{ font-size:13.5px; font-weight:600; }
+  .checklist-item .meta .shift{ font-size:12px; color:var(--muted); margin-top:1px; }
+  .badge{
+    font-size:11.5px; font-weight:700; padding:5px 10px; border-radius:20px; flex:none;
+  }
+  .badge.done{ background:#e7f7ec; color:var(--ok); }
+  .badge.pending{ background:#fdeceb; color:var(--bad); }
+
+  /* ===== วันนี้: แถบวันที่ / การ์ดสรุป / ปุ่มกรองอาคาร-กะ / รายการเช็ค ===== */
+  .today-date-row{
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    margin:14px 2px 12px;
+  }
+  .today-date-picker{
+    position:relative; display:flex; align-items:center; gap:6px;
+    font-size:13px; font-weight:600; color:var(--muted);
+    cursor:pointer;
+  }
+  .today-date-picker .chevron{ font-size:10px; color:var(--muted); }
+  .today-date-picker input[type=date]{
+    position:absolute; inset:0; width:100%; height:100%;
+    opacity:0; border:none; padding:0; margin:0; cursor:pointer;
+  }
+  .btn-today-jump{
+    flex:none; font-size:11.5px; font-weight:700; color:var(--blue);
+    background:#eef2fe; border:1px solid #d6e0fb; border-radius:20px;
+    padding:6px 11px; cursor:pointer; font-family:inherit;
+  }
+  .stat-row{ display:flex; gap:10px; margin-bottom:14px; }
+  .stat-box{
+    flex:1; min-width:0; border-radius:14px; padding:13px 14px;
+    display:flex; flex-direction:column; gap:8px;
+    border:1px solid var(--border); background:var(--card);
+  }
+  .stat-box .stat-top{ display:flex; align-items:center; gap:8px; }
+  .stat-box .stat-icon{
+    width:24px;height:24px;border-radius:8px;flex:none;
+    display:flex;align-items:center;justify-content:center;
+    font-size:13px; font-weight:800;
+  }
+  .stat-box.done .stat-icon{ background:#e7f7ec; color:var(--ok); }
+  .stat-box.pending .stat-icon{ background:#fdeceb; color:var(--bad); }
+  .stat-box .stat-label{ font-size:12.5px; color:var(--muted); font-weight:700; }
+  .stat-box .stat-value{ font-size:23px; font-weight:800; line-height:1; }
+  .stat-box.done .stat-value{ color:var(--ok); }
+  .stat-box.pending .stat-value{ color:var(--bad); }
+
+  .pill-row{
+    display:flex; gap:8px; overflow-x:auto; padding:1px 1px 3px;
+    margin-bottom:10px; -ms-overflow-style:none; scrollbar-width:none;
+  }
+  .pill-row::-webkit-scrollbar{ display:none; }
+  .pill{
+    flex:none; font-family:inherit; font-size:12.5px; font-weight:700;
+    padding:8px 14px; border-radius:20px;
+    background:var(--field); border:1px solid var(--border); color:var(--text);
+    white-space:nowrap; cursor:pointer;
+  }
+  .pill.active{ background:var(--brand,#14436e); border-color:var(--brand,#14436e); color:#fff; }
+  .pill.shift-pill.active{ background:#14436e; border-color:#14436e; }
+
+  .check-card{
+    display:flex; align-items:center; gap:10px;
+    border-radius:14px; padding:12px 13px; margin-bottom:9px;
+    border:1px solid var(--border); background:var(--card);
+  }
+  .check-card.pending{ background:#fdeceb; border-color:#f5cac6; }
+  .check-card.clickable{ cursor:pointer; -webkit-tap-highlight-color:rgba(214,69,69,0.15); }
+  .check-card.clickable:active{ opacity:.8; }
+  .check-card .check-icon{
+    width:34px;height:34px;border-radius:10px;flex:none;
+    background:#fff; color:var(--bad); border:1px solid #f5cac6;
+    display:flex;align-items:center;justify-content:center;font-size:15px;
+  }
+  .check-card .check-meta{ flex:1; min-width:0; }
+  .check-card .check-name{ font-size:13.5px; font-weight:700; }
+  .check-card .check-sub{ font-size:12px; color:var(--muted); margin-top:2px; }
+  .check-card .badge{ flex:none; }
+
+  /* การ์ด "ยังไม่มีข้อมูล" ในหน้าตรวจสอบข้อมูล — พนักงานยังไม่ได้บันทึกผลตรวจของรายการนี้ ดูอย่างเดียว แตะไม่ได้ */
+  .check-card.none{ background:#f4f5f7; border-color:#e5e7eb; }
+  .check-card.none .check-name{ color:var(--muted); }
+  .badge.none{ background:#eceff3; color:#8b93a3; }
+
+  /* แถวข้อมูลแบบดูอย่างเดียว (read-only) ในหน้ารายละเอียดของแท็บ "ตรวจสอบข้อมูล" */
+  .ro-field{ padding:9px 0; border-bottom:1px solid var(--border); }
+  .ro-field:last-child{ border-bottom:none; }
+  .ro-field .ro-label{ font-size:11.5px; color:var(--muted); font-weight:600; margin-bottom:2px; }
+  .ro-field .ro-value{ font-size:14px; color:var(--text); font-weight:600; }
+
+  .empty-state{ text-align:center; color:var(--muted); font-size:13px; padding:30px 10px; }
+
+  nav.bottomnav{
+    position:fixed; bottom:0; left:50%; transform:translateX(-50%);
+    width:100%; max-width:480px;
+    background:var(--card); border-top:1px solid var(--border);
+    display:flex; padding:8px 10px calc(8px + env(safe-area-inset-bottom));
+    z-index:10;
+  }
+  nav.bottomnav button{
+    flex:1; background:none; border:none; padding:8px 4px;
+    display:flex; flex-direction:column; align-items:center; gap:4px;
+    color:var(--muted); font-size:11.5px; font-weight:600; border-radius:10px;
+  }
+  nav.bottomnav button svg{ width:21px; height:21px; }
+  nav.bottomnav button.active{ color:var(--blue); background:#eef2fe; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="topbar-icon"><img src="data:image/jpeg;base64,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" alt="โลโก้แผนก" class="topbar-icon-img"></span>
+      <h1>ระบบตรวจเช็ค DCS ประจำวัน</h1>
+    </div>
+    <button type="button" class="btn-refresh-icon" id="btnRefreshTop" onclick="refreshCurrentView()" aria-label="รีเฟรช">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+    </button>
+  </header>
+  <div id="setupBanner" class="setup-banner" style="display:none;">
+    ⚠️ ยังไม่ได้ตั้งค่า Web App URL ของ Google Sheet — เปิดไฟล์นี้ด้วยโปรแกรมแก้ไขข้อความ แล้วแก้ค่า <code>webAppUrl</code> และ <code>token</code> ในส่วน CONFIG ด้านบนของไฟล์ (ดูวิธีทำในคู่มือติดตั้ง_DCS.md)
+  </div>
+
+  <main>
+
+    <!-- ===== TODAY VIEW ===== -->
+    <section id="view-today" class="view active">
+
+      <!-- หน้ารายการ (ค่าเริ่มต้น) -->
+      <div id="todayListWrap">
+        <div class="today-date-row">
+          <div class="today-date-picker">
+            <span id="todayDateText">📅 วันที่: ...</span>
+            <span class="chevron">▾</span>
+            <input type="date" id="todayDateInput" onchange="onTodayDateChange()">
+          </div>
+          <button type="button" class="btn-today-jump" id="btnJumpToday" style="display:none;" onclick="jumpToToday()">กลับไปวันนี้</button>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-box done">
+            <div class="stat-top"><span class="stat-icon">✓</span><span class="stat-label">ตรวจเช็คแล้ว</span></div>
+            <div class="stat-value" id="statDoneValue">0/0</div>
+          </div>
+          <div class="stat-box pending">
+            <div class="stat-top"><span class="stat-icon">!</span><span class="stat-label">คงเหลือ</span></div>
+            <div class="stat-value" id="statPendingValue">0</div>
+          </div>
+        </div>
+
+        <div class="pill-row" id="buildingPills"></div>
+        <div class="pill-row" id="shiftPills"></div>
+
+        <div class="hint-small" style="margin:0 2px 10px;">แตะรายการ "ยังไม่ตรวจ" เพื่อไปกรอกข้อมูล หรือแตะรายการ "ตรวจเช็คแล้ว" เพื่อดูข้อมูลที่บันทึกไว้ (ดูอย่างเดียว)</div>
+
+        <div id="todayContent"><div class="empty-state">กำลังโหลด...</div></div>
+      </div>
+
+      <!-- หน้ารายละเอียด (ดูอย่างเดียว แก้ไขไม่ได้) — แสดงตอนแตะรายการ "ตรวจเช็คแล้ว" -->
+      <div id="todayDetailWrap" style="display:none;">
+        <button type="button" class="btn-refresh" style="margin-bottom:12px;" onclick="closeTodayDetail()">← กลับไปหน้ารายการ</button>
+        <div class="card">
+          <h2><span class="dot">📋</span> ข้อมูลที่บันทึกไว้ (ดูอย่างเดียว แก้ไขไม่ได้)</h2>
+          <div id="todayDetailGrid"></div>
+          <div class="field" id="todayPhotoWrap" style="margin-top:12px;"></div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ===== FORM VIEW ===== -->
+    <section id="view-form" class="view">
+      <div class="card">
+        <h2><span class="dot">📋</span> ข้อมูลการตรวจ</h2>
+
+        <div class="field">
+          <label>เลือกพื้นที่ / อาคาร <span class="req">*</span></label>
+          <select id="fBuilding" onchange="onBuildingChange()">
+            <option value="">เลือกพื้นที่หรืออาคารก่อน</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>ชื่อจุดตรวจ DCS <span class="req">*</span></label>
+          <select id="fPoint" disabled onchange="onPointChange()">
+            <option value="">เลือกอาคารก่อน</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>S/N <span class="req">*</span></label>
+          <input type="text" id="fSerial" placeholder="เช่น SN-2024-0012">
+          <div class="hint-small" id="serialHint">ดึงข้อมูลอัตโนมัติจากฐานข้อมูล DCS เมื่อเลือกชื่อจุดตรวจด้านบน (แก้ไขเองได้ถ้าจำเป็น)</div>
+        </div>
+
+        <div class="field">
+          <label>วันที่ตรวจ <span class="req">*</span></label>
+          <input type="date" id="fDate">
+          <div class="hint-small">วันที่ที่บันทึกจะถูกส่งไปยัง Google Sheet</div>
+        </div>
+
+        <div class="field">
+          <label>กะการทำงาน <span class="req">*</span></label>
+          <select id="fShift"></select>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span class="dot">✓</span> ผลการตรวจเช็ค</h2>
+        <p class="hint">ติ๊กถูกเมื่อรายการนั้นทำงาน/เชื่อมต่อปกติ หากไม่ติ๊กรายการใด ให้ระบุรายละเอียดในหมายเหตุ</p>
+
+        <div class="field">
+          <div class="check-row">
+            <input type="checkbox" id="fCpu" onchange="onCheckItemChange()">
+            <div class="txt">
+              <strong>CPU ทำงานปกติ</strong>
+              <span>ตรวจสภาพ CPU (จอ/แป้นพิมพ์/เม้าส์/เคส ทำงานปกติ)</span>
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <div class="check-row">
+            <input type="checkbox" id="fComputer" onchange="onCheckItemChange()">
+            <div class="txt">
+              <strong>COMPUTER ทำงานปกติ</strong>
+              <span>ตรวจสภาพเครื่องคอมพิวเตอร์ OS (จอ/แป้นพิมพ์/เม้าส์/เคส ทำงานปกติ)</span>
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <div class="check-row">
+            <input type="checkbox" id="fScalance" onchange="onCheckItemChange()">
+            <div class="txt">
+              <strong>SCALANCE เชื่อมต่อปกติ</strong>
+              <span>ตรวจสถานะการเชื่อมต่อกับระบบที่หน้าจอ DCS</span>
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <div class="check-row">
+            <input type="checkbox" id="fServer" onchange="onCheckItemChange()">
+            <div class="txt">
+              <strong>SERVER เชื่อมต่อปกติ</strong>
+              <span>ตรวจสถานะการเชื่อมต่อกับระบบที่หน้าจอ DCS</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>SIGNATURE / ชื่อผู้ตรวจเช็ค <span class="req">*</span></label>
+          <input type="text" id="fSignature" placeholder="พิมพ์ชื่อผู้ตรวจเช็ค">
+        </div>
+
+        <div class="field">
+          <label id="remarksLabel">หมายเหตุ / REMARKS</label>
+          <textarea id="fRemarks" placeholder="ระบุความผิดปกติหรือรายละเอียดเพิ่มเติม"></textarea>
+        </div>
+
+        <div class="field">
+          <label>แนบรูปถ่ายหน้างาน <span class="req">*</span></label>
+          <div class="hint-small" style="margin-bottom:8px;">ต้องถ่ายรูปสดผ่านกล้องตอนนี้เท่านั้น เลือกรูปเก่าจากคลังภาพไม่ได้</div>
+          <video id="cameraVideo" autoplay playsinline muted style="display:none; width:100%; border-radius:10px; background:#000; margin-bottom:8px;"></video>
+          <canvas id="cameraCanvas" style="display:none;"></canvas>
+          <img id="photoPreview" style="display:none; width:100%; border-radius:10px; margin-bottom:8px;">
+          <div class="btnbar">
+            <button type="button" class="btn-cancel" id="btnOpenCamera" onclick="openCamera()">📷 เปิดกล้องถ่ายรูป</button>
+            <button type="button" class="btn-submit" id="btnCapture" style="display:none;" onclick="capturePhoto()">ถ่ายภาพ</button>
+          </div>
+          <button type="button" class="btn-refresh" id="btnRetake" style="display:none; margin-top:8px; width:100%; border-radius:10px; padding:10px;" onclick="retakePhoto()">ถ่ายใหม่</button>
+          <div id="cameraError" class="status-msg err" style="display:none; margin-top:8px;"></div>
+        </div>
+
+        <div id="statusMsg" class="status-msg"></div>
+
+        <div class="btnbar" style="margin-top:14px;">
+          <button class="btn-cancel" onclick="resetForm()">ยกเลิก</button>
+          <button class="btn-submit" id="submitBtn" onclick="submitForm()">บันทึกลง Google Sheet</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== VERIFY (ตรวจสอบข้อมูล) VIEW — สำหรับหัวหน้าชุดตรวจทานผลที่พนักงานบันทึกมา ===== -->
+    <section id="view-verify" class="view">
+
+      <!-- แสดงหน้ารายการ (เหมือนหน้า "วันนี้") จนกว่าจะแตะเข้าไปดูรายละเอียดของรายการใดรายการหนึ่ง -->
+      <div id="verifyListWrap">
+        <div class="today-date-row">
+          <div class="today-date-picker">
+            <span id="verifyDateText">📅 วันที่: ...</span>
+            <span class="chevron">▾</span>
+            <input type="date" id="verifyDateInput" onchange="onVerifyDateChange()">
+          </div>
+          <button type="button" class="btn-today-jump" id="btnVerifyJumpToday" style="display:none;" onclick="verifyJumpToday()">กลับไปวันนี้</button>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-box done">
+            <div class="stat-top"><span class="stat-icon">✓</span><span class="stat-label">ตรวจสอบแล้ว</span></div>
+            <div class="stat-value" id="verifyStatDoneValue">0/0</div>
+          </div>
+          <div class="stat-box pending">
+            <div class="stat-top"><span class="stat-icon">!</span><span class="stat-label">รอตรวจสอบ</span></div>
+            <div class="stat-value" id="verifyStatPendingValue">0</div>
+          </div>
+        </div>
+
+        <div class="pill-row" id="verifyBuildingPills"></div>
+        <div class="pill-row" id="verifyShiftPills"></div>
+
+        <!-- ปุ่มสร้าง+ส่งรายงานมาตรฐาน (F-IN-009) ของเดือนปัจจุบันทางอีเมล — รวมทุกจุดตรวจ DCS ในไฟล์เดียว
+             โดยจะกรอกข้อมูลลงฟอร์มเฉพาะวัน/กะที่หัวหน้าชุดตรวจสอบ (ยืนยัน) แล้วเท่านั้น -->
+        <div class="report-send-box">
+          <button type="button" class="btn-report" id="btnSendMonthlyReport" onclick="sendMonthlyReport()"> ส่งรายงานการตรวจเช็คประจำวัน</button>
+          <div id="reportStatusMsg" class="status-msg"></div>
+        </div>
+
+        <div class="hint-small" style="margin:0 2px 10px;">แตะรายการที่ "รอตรวจสอบ" เพื่อดูผลตรวจของพนักงานแล้วยืนยัน หรือแตะรายการ "ตรวจสอบแล้ว" เพื่อดูข้อมูลย้อนหลัง (ดูอย่างเดียว)</div>
+
+        <div id="verifyContent"><div class="empty-state">กำลังโหลด...</div></div>
+      </div>
+
+      <!-- หน้ารายละเอียด (ดูอย่างเดียว + ช่องยืนยันของหัวหน้าชุด) — ซ่อนไว้ก่อน แตะรายการถึงจะแสดง -->
+      <div id="verifyDetailWrap" style="display:none;">
+        <button type="button" class="btn-refresh" style="margin-bottom:12px;" onclick="closeVerifyDetail()">← กลับไปหน้ารายการ</button>
+
+        <div class="card">
+          <h2><span class="dot">📋</span> ข้อมูลที่พนักงานบันทึกไว้ (ดูอย่างเดียว แก้ไขไม่ได้)</h2>
+          <div id="verifyDetailGrid"></div>
+          <div class="field" id="verifyPhotoWrap" style="margin-top:12px;"></div>
+        </div>
+
+        <div class="card">
+          <h2 id="verifyConfirmCardTitle"><span class="dot">✓</span> ยืนยันการตรวจสอบของหัวหน้าชุด</h2>
+
+          <!-- แสดงเมื่อรายการนี้ยืนยันไปแล้ว — ดูอย่างเดียว เปลี่ยนค่า/เปลี่ยนคนตรวจสอบไม่ได้อีก -->
+          <div id="verifyReadonlyInfo" style="display:none;"></div>
+
+          <!-- แสดงเมื่อยังไม่ยืนยัน — กรอกชื่อแล้วยืนยันได้ -->
+          <div id="verifyEditWrap">
+            <div class="field">
+              <label>ชื่อหัวหน้าชุดผู้ตรวจสอบ <span class="req">*</span></label>
+              <input type="text" id="verifierName" placeholder="พิมพ์ชื่อผู้ตรวจสอบ">
+            </div>
+            <div id="verifyStatusMsg" class="status-msg"></div>
+          </div>
+
+          <div class="btnbar" style="margin-top:14px;">
+            <button class="btn-cancel" id="verifyCancelBtn" onclick="closeVerifyDetail()">ยกเลิก</button>
+            <button class="btn-submit" id="verifyConfirmBtn" onclick="submitVerify()">ยืนยันการตรวจสอบ</button>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <nav class="bottomnav">
+    <button id="nav-today" class="active" onclick="showView('today')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/><path d="M8.5 14.5l2 2 4-4"/></svg>
+      วันนี้
+    </button>
+    <button id="nav-form" onclick="showView('form')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
+      กรอกข้อมูล
+    </button>
+    <button id="nav-verify" onclick="showView('verify')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+      ตรวจสอบ
+    </button>
+  </nav>
+
+</div>
+
+<script>
+/* ======================================================================
+   CONFIG — แก้ค่าตรงนี้ให้ตรงกับของจริงก่อนใช้งาน
+   1) webAppUrl: URL ของ Google Apps Script Web App ของระบบ DCS (คนละตัวกับของระบบ UPS —
+      ดูวิธี deploy ในคู่มือติดตั้ง_DCS.md)
+   2) token: ต้องตรงกับตัวแปร TOKEN ใน Code.gs ของระบบ DCS ทุกตัวอักษร (คนละค่ากับ token ของระบบ UPS)
+   3) shifts: รายชื่อกะการทำงาน
+   หมายเหตุ: รายชื่อพื้นที่/อาคาร, ชื่อจุดตรวจ DCS และ S/N ไม่ได้ตั้งค่าที่นี่แล้ว —
+   แอปจะดึงข้อมูลสดจากชีตต้นแบบ "List DCS" ผ่าน Code.gs (mode=master) ทุกครั้งที่เปิดแอป
+   ต้องการเพิ่ม/แก้จุดตรวจ DCS ให้ไปแก้ที่ชีตต้นแบบโดยตรง (ดูคู่มือติดตั้ง_DCS.md)
+   ====================================================================== */
+const CONFIG = {
+  webAppUrl: 'https://script.google.com/macros/s/AKfycbwUjNmUNN3f4ILcr_A_dkw-GOXq_8j6P6zMVpHn9lrL7v4UvNaruGIgRidIjCkKImPKVw/exec', // เช่น https://script.google.com/macros/s/xxxxx/exec — ใส่ URL ของ Web App หลัง deploy โปรเจกต์ DCS แล้ว
+  token: 'HrNoM2qJSKpIvC9UEtJCKz1a',
+  shifts: ['กะที่ 1 (08.00 - 20.00 น.)', 'กะที่ 2 (20.00 - 08.00 น.)']
+};
+
+function isConfigured(){
+  return !!CONFIG.webAppUrl && CONFIG.webAppUrl.indexOf('https://') === 0;
+}
+
+function todayStr(){
+  const d = new Date();
+  const tz = d.getTimezoneOffset() * 60000;
+  return new Date(d - tz).toISOString().slice(0,10);
+}
+
+const THAI_MONTHS = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+const THAI_WEEKDAYS = ['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
+function formatThaiDate(dstr){
+  const d = new Date(dstr + 'T00:00:00');
+  if (isNaN(d.getTime())) return dstr;
+  return d.getDate() + ' ' + THAI_MONTHS[d.getMonth()] + ' ' + d.getFullYear() + ' (' + THAI_WEEKDAYS[d.getDay()] + ')';
+}
+
+// เดาว่าตอนนี้อยู่ในกะไหน โดยอ่านช่วงเวลา "HH.MM - HH.MM" ที่ฝังอยู่ในชื่อกะ (CONFIG.shifts)
+// รองรับกะข้ามคืน (เช่น 20.00 - 08.00) — ใช้เป็นค่าเริ่มต้นของตัวกรองกะในแท็บ "วันนี้" เท่านั้น
+// ผู้ใช้ยังสามารถแตะเปลี่ยนไปดูอีกกะได้ตามปกติ
+function detectCurrentShift(){
+  const mins = new Date().getHours() * 60 + new Date().getMinutes();
+  for (const s of CONFIG.shifts) {
+    const m = /(\d{1,2})[.:](\d{2})\s*-\s*(\d{1,2})[.:](\d{2})/.exec(s);
+    if (!m) continue;
+    const start = (+m[1]) * 60 + (+m[2]);
+    const end = (+m[3]) * 60 + (+m[4]);
+    if (start <= end) { if (mins >= start && mins < end) return s; }
+    else { if (mins >= start || mins < end) return s; }
+  }
+  return CONFIG.shifts[0] || '';
+}
+
+/* uiState: ตัวกรองที่เลือกอยู่ในแท็บ "วันนี้" — building='' หมายถึง "ทั้งหมด" */
+let uiState = { building: '', shift: '' };
+let todayRowsCache = null; // แคชผลตรวจของวันที่กำลังดูอยู่ (selectedDate) ที่ดึงมาล่าสุด ใช้เรนเดอร์ซ้ำตอนแตะเปลี่ยนตัวกรองโดยไม่ต้องดึงข้อมูลใหม่
+let selectedDate = todayStr(); // วันที่กำลังดูอยู่ในแท็บ "วันนี้" — ค่าเริ่มต้นคือวันนี้จริงๆ แต่แตะแถบวันที่เพื่อดูวันอื่นได้
+
+// อัปเดตข้อความวันที่แบบไทย + ปุ่ม "กลับไปวันนี้" (โผล่มาเมื่อกำลังดูวันอื่นที่ไม่ใช่วันนี้จริง)
+function updateTodayDateLabel(){
+  document.getElementById('todayDateText').textContent = '📅 วันที่: ' + formatThaiDate(selectedDate);
+  const input = document.getElementById('todayDateInput');
+  input.max = todayStr(); // เลือกดูวันที่ล่วงหน้าไม่ได้ (ยังไม่มีผลตรวจให้ดู)
+  input.value = selectedDate;
+  document.getElementById('btnJumpToday').style.display = (selectedDate === todayStr()) ? 'none' : '';
+}
+
+// เมื่อแตะแถบวันที่แล้วเลือกวันที่ใหม่จากตัวเลือกวันที่ของเบราว์เซอร์/มือถือ
+function onTodayDateChange(){
+  const val = document.getElementById('todayDateInput').value;
+  selectedDate = val || todayStr();
+  updateTodayDateLabel();
+  loadToday();
+}
+
+// ปุ่มลัดกลับไปดูวันนี้ (จริง) อีกครั้ง
+function jumpToToday(){
+  selectedDate = todayStr();
+  updateTodayDateLabel();
+  loadToday();
+}
+
+/* ---------- master data (พื้นที่/อาคาร, ชื่อจุดตรวจ DCS, S/N) ---------- */
+// MASTER.list: [{building, pointName, serial}, ...]
+// MASTER.byBuilding: { 'อาคาร A': [{pointName, serial}, ...] }
+let MASTER = { list: [], byBuilding: {} };
+
+async function fetchMasterData(){
+  if (!isConfigured()) return false;
+  try {
+    const url = new URL(CONFIG.webAppUrl);
+    url.searchParams.set('token', CONFIG.token);
+    url.searchParams.set('mode', 'master');
+    url.searchParams.set('_', Date.now()); // กันเบราว์เซอร์/Google แคชผลลัพธ์เก่า
+    const res = await fetch(url.toString(), { cache: 'no-store' });
+    const data = await res.json();
+    if (data.result !== 'success') return false;
+    MASTER.list = data.items || [];
+    MASTER.byBuilding = {};
+    MASTER.list.forEach(item => {
+      if (!item.building || !item.pointName) return;
+      if (!MASTER.byBuilding[item.building]) MASTER.byBuilding[item.building] = [];
+      MASTER.byBuilding[item.building].push({ pointName: item.pointName, serial: item.serial || '' });
+    });
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+
+function renderBuildingOptions(selectEl, placeholderText, keepValue){
+  const prevValue = keepValue ? selectEl.value : '';
+  selectEl.innerHTML = '';
+  const ph = document.createElement('option');
+  ph.value = ''; ph.textContent = placeholderText;
+  selectEl.appendChild(ph);
+  Object.keys(MASTER.byBuilding).forEach(b => {
+    const opt = document.createElement('option');
+    opt.value = b; opt.textContent = b;
+    selectEl.appendChild(opt);
+  });
+  if (prevValue && MASTER.byBuilding[prevValue]) selectEl.value = prevValue;
+}
+
+async function loadMasterData(){
+  const buildingSel = document.getElementById('fBuilding');
+  if (!isConfigured()) {
+    buildingSel.innerHTML = '<option value="">ยังไม่ได้ตั้งค่า Web App URL</option>';
+    return;
+  }
+  buildingSel.innerHTML = '<option value="">กำลังโหลดรายชื่อ...</option>';
+  const ok = await fetchMasterData();
+  if (!ok) {
+    buildingSel.innerHTML = '<option value="">โหลดรายชื่อจุดตรวจ DCS ไม่สำเร็จ — ลองรีเฟรชหน้า</option>';
+    return;
+  }
+  renderBuildingOptions(buildingSel, 'เลือกพื้นที่หรืออาคารก่อน', true);
+}
+
+/* ---------- init ---------- */
+document.addEventListener('DOMContentLoaded', () => {
+  if (!isConfigured()) {
+    document.getElementById('setupBanner').style.display = 'block';
+  }
+
+  const shiftSel = document.getElementById('fShift');
+  CONFIG.shifts.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s; opt.textContent = s;
+    shiftSel.appendChild(opt);
+  });
+
+  document.getElementById('fDate').value = todayStr();
+  updateTodayDateLabel();
+  onCheckItemChange(); // ช่องตรวจทั้ง 4 เริ่มต้นแบบไม่ติ๊ก ให้ผู้ใช้ติ๊กเอง จึงตั้งป้ายหมายเหตุให้ตรงสถานะเริ่มต้น
+  uiState.shift = detectCurrentShift(); // ตั้งค่ากะเริ่มต้นตามเวลาปัจจุบัน (แตะเปลี่ยนเองได้)
+
+  loadMasterData();
+  loadToday(); // หน้าเริ่มต้นของแอปคือแท็บ "วันนี้" จึงโหลดข้อมูลทันทีตั้งแต่เปิดแอป
+
+  // แตะรายการ "ยังไม่ตรวจ" ในแท็บวันนี้ เพื่อกระโดดไปหน้ากรอกข้อมูล พร้อมเลือก
+  // พื้นที่/อาคาร, ชื่อจุดตรวจ DCS และ S/N ให้อัตโนมัติตามรายการที่แตะ — ส่วนรายการ "ตรวจเช็คแล้ว"
+  // จะเปิดหน้ารายละเอียด (ดูอย่างเดียว) ของข้อมูลที่บันทึกไว้แทน
+  document.getElementById('todayContent').addEventListener('click', function (e) {
+    const item = e.target.closest('.check-card.clickable');
+    if (!item) return;
+    if (item.classList.contains('pending')) {
+      goToForm(item.dataset.building, item.dataset.point, item.dataset.serial, item.dataset.shift);
+    } else if (item.classList.contains('done')) {
+      openTodayDetail(item.dataset.rowindex);
+    }
+  });
+
+  // แตะปุ่มกรอง "พื้นที่/อาคาร" หรือ "กะการทำงาน" ในแท็บวันนี้ — เรนเดอร์ใหม่จากข้อมูลที่แคชไว้
+  // (ไม่ต้องดึงข้อมูลใหม่จากเซิร์ฟเวอร์ จึงเปลี่ยนตัวกรองได้ทันที)
+  document.getElementById('buildingPills').addEventListener('click', function (e) {
+    const btn = e.target.closest('.pill'); if (!btn) return;
+    uiState.building = btn.dataset.building || '';
+    renderTodayList();
+  });
+  document.getElementById('shiftPills').addEventListener('click', function (e) {
+    const btn = e.target.closest('.pill'); if (!btn) return;
+    uiState.shift = btn.dataset.shift || '';
+    renderTodayList();
+  });
+
+  // แตะรายการ "รอตรวจสอบ"/"ตรวจสอบแล้ว" ในแท็บ "ตรวจสอบข้อมูล" เพื่อเปิดหน้ารายละเอียด (ดูอย่างเดียว)
+  document.getElementById('verifyContent').addEventListener('click', function (e) {
+    const item = e.target.closest('.check-card.clickable');
+    if (!item) return;
+    openVerifyDetail(item.dataset.rowindex);
+  });
+  document.getElementById('verifyBuildingPills').addEventListener('click', function (e) {
+    const btn = e.target.closest('.pill'); if (!btn) return;
+    verifyState.building = btn.dataset.building || '';
+    renderVerifyList();
+  });
+  document.getElementById('verifyShiftPills').addEventListener('click', function (e) {
+    const btn = e.target.closest('.pill'); if (!btn) return;
+    verifyState.shift = btn.dataset.shift || '';
+    renderVerifyList();
+  });
+});
+
+function escapeHtml_(str){
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+// ไปหน้า "กรอกข้อมูล" พร้อมเลือกพื้นที่/อาคาร, ชื่อจุดตรวจ DCS, S/N และกะ ให้อัตโนมัติ
+// ใช้เมื่อแตะรายการ "ยังไม่ตรวจ" จากแท็บ "วันนี้"
+function goToForm(building, pointName, serial, shift){
+  showView('form');
+  const buildingSel = document.getElementById('fBuilding');
+  buildingSel.value = building;
+  onBuildingChange(); // จะรีเซ็ต fSerial ด้วย จึงต้องตั้งค่า fSerial ทีหลังบรรทัดนี้
+  const pointSel = document.getElementById('fPoint');
+  pointSel.value = pointName;
+  document.getElementById('fSerial').value = serial || '';
+  const shiftSel = document.getElementById('fShift');
+  if (shift) shiftSel.value = shift;
+  // ตั้งวันที่ตรวจในฟอร์มให้ตรงกับวันที่กำลังดูอยู่ในแท็บ "วันนี้" (เผื่อผู้ใช้เลือกดูวันอื่นที่ไม่ใช่วันนี้จริง)
+  document.getElementById('fDate').value = selectedDate;
+  // เริ่มค่าผลตรวจใหม่ทั้งหมด ไม่ดึงค่าจากการกรอกครั้งก่อนติดมาด้วย
+  document.getElementById('fCpu').checked = false;
+  document.getElementById('fComputer').checked = false;
+  document.getElementById('fScalance').checked = false;
+  document.getElementById('fServer').checked = false;
+  onCheckItemChange();
+  document.getElementById('fSignature').value = '';
+  document.getElementById('fRemarks').value = '';
+  resetPhotoCapture();
+  setStatus(null, '');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ---------- กล้องถ่ายรูปหน้างาน (บังคับถ่ายสด ไม่ให้เลือกจากคลังภาพ) ---------- */
+let cameraStream = null;
+let photoDataUrl = null; // base64 JPEG ของรูปที่ถ่าย (ยังไม่ได้ส่ง จะส่งตอนกด "บันทึกลง Google Sheet")
+
+function showCameraError(msg){
+  const el = document.getElementById('cameraError');
+  el.style.display = 'block';
+  el.textContent = msg;
+}
+function hideCameraError(){
+  document.getElementById('cameraError').style.display = 'none';
+}
+
+function stopCameraStream(){
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(t => t.stop());
+    cameraStream = null;
+  }
+}
+
+async function openCamera(){
+  hideCameraError();
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showCameraError('เบราว์เซอร์นี้ไม่รองรับการเปิดกล้อง (ต้องเปิดผ่าน HTTPS และเบราว์เซอร์ที่รองรับ)');
+    return;
+  }
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } },
+      audio: false
+    });
+  } catch (err) {
+    showCameraError('เปิดกล้องไม่สำเร็จ กรุณาอนุญาตให้เว็บนี้ใช้กล้องในเบราว์เซอร์ของคุณ');
+    return;
+  }
+  const video = document.getElementById('cameraVideo');
+  video.srcObject = cameraStream;
+  video.style.display = 'block';
+  document.getElementById('photoPreview').style.display = 'none';
+  document.getElementById('btnOpenCamera').style.display = 'none';
+  document.getElementById('btnCapture').style.display = '';
+  document.getElementById('btnRetake').style.display = 'none';
+  photoDataUrl = null;
+}
+
+function capturePhoto(){
+  const video = document.getElementById('cameraVideo');
+  const canvas = document.getElementById('cameraCanvas');
+  const maxW = 1280;
+  const scale = video.videoWidth > maxW ? maxW / video.videoWidth : 1;
+  canvas.width = Math.round(video.videoWidth * scale);
+  canvas.height = Math.round(video.videoHeight * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  photoDataUrl = canvas.toDataURL('image/jpeg', 0.7);
+
+  stopCameraStream();
+  video.style.display = 'none';
+  const preview = document.getElementById('photoPreview');
+  preview.src = photoDataUrl;
+  preview.style.display = 'block';
+  document.getElementById('btnCapture').style.display = 'none';
+  document.getElementById('btnRetake').style.display = '';
+}
+
+function retakePhoto(){
+  photoDataUrl = null;
+  document.getElementById('photoPreview').style.display = 'none';
+  document.getElementById('btnRetake').style.display = 'none';
+  openCamera();
+}
+
+function resetPhotoCapture(){
+  stopCameraStream();
+  photoDataUrl = null;
+  hideCameraError();
+  document.getElementById('cameraVideo').style.display = 'none';
+  document.getElementById('photoPreview').style.display = 'none';
+  document.getElementById('photoPreview').src = '';
+  document.getElementById('btnOpenCamera').style.display = '';
+  document.getElementById('btnCapture').style.display = 'none';
+  document.getElementById('btnRetake').style.display = 'none';
+}
+
+function onBuildingChange(){
+  const building = document.getElementById('fBuilding').value;
+  const pointSel = document.getElementById('fPoint');
+  pointSel.innerHTML = '';
+  document.getElementById('fSerial').value = '';
+  if (!building) {
+    pointSel.disabled = true;
+    pointSel.innerHTML = '<option value="">เลือกอาคารก่อน</option>';
+    return;
+  }
+  pointSel.disabled = false;
+  const placeholder = document.createElement('option');
+  placeholder.value = ''; placeholder.textContent = 'เลือกจุดตรวจ DCS';
+  pointSel.appendChild(placeholder);
+  (MASTER.byBuilding[building] || []).forEach(u => {
+    const opt = document.createElement('option');
+    opt.value = u.pointName; opt.textContent = u.pointName;
+    opt.dataset.serial = u.serial || '';
+    pointSel.appendChild(opt);
+  });
+}
+
+function onPointChange(){
+  const pointSel = document.getElementById('fPoint');
+  const opt = pointSel.options[pointSel.selectedIndex];
+  const serial = opt ? (opt.dataset.serial || '') : '';
+  if (serial) document.getElementById('fSerial').value = serial;
+}
+
+// อัปเดตป้าย "หมายเหตุ" ให้เป็นช่องบังคับกรอก ถ้ามีช่องตรวจช่องใดช่องหนึ่ง (CPU/COMPUTER/SCALANCE/SERVER)
+// ยังไม่ได้ติ๊กว่าปกติ (แปลว่าอย่างน้อย 1 รายการผิดปกติ ต้องระบุรายละเอียดในหมายเหตุเสมอ)
+function onCheckItemChange(){
+  const allOk = document.getElementById('fCpu').checked &&
+    document.getElementById('fComputer').checked &&
+    document.getElementById('fScalance').checked &&
+    document.getElementById('fServer').checked;
+  document.getElementById('remarksLabel').innerHTML =
+    allOk ? 'หมายเหตุ / REMARKS' : 'หมายเหตุ / REMARKS <span class="req">*</span>';
+}
+
+/* ---------- tabs ---------- */
+function showView(name){
+  ['today','form','verify'].forEach(v => {
+    document.getElementById('view-' + v).classList.toggle('active', v === name);
+    document.getElementById('nav-' + v).classList.toggle('active', v === name);
+  });
+  // ปิดกล้อง (ถ้ากำลังเปิดค้างอยู่) ทุกครั้งที่ออกจากแท็บ "กรอกข้อมูล" กันแบตหมด/เป็นการรบกวนความเป็นส่วนตัว
+  if (name !== 'form') stopCameraStream();
+  if (name === 'today') loadToday();
+  if (name === 'verify') loadVerify();
+}
+
+// ปุ่มรีเฟรชวงกลมที่หัวแอป — รีเฟรชเฉพาะแท็บที่กำลังเปิดอยู่
+function refreshCurrentView(){
+  const btn = document.getElementById('btnRefreshTop');
+  btn.classList.add('spin');
+  const done = () => btn.classList.remove('spin');
+  let task;
+  if (document.getElementById('view-today').classList.contains('active')) task = loadToday();
+  else if (document.getElementById('view-verify').classList.contains('active')) task = loadVerify();
+  else task = loadMasterData();
+  Promise.resolve(task).finally(done);
+}
+
+/* ---------- form submit ---------- */
+function setStatus(type, text){
+  const el = document.getElementById('statusMsg');
+  el.className = 'status-msg' + (type ? ' ' + type : '');
+  el.textContent = text || '';
+}
+
+function resetForm(){
+  document.getElementById('fBuilding').value = '';
+  onBuildingChange();
+  document.getElementById('fSerial').value = '';
+  document.getElementById('fDate').value = todayStr();
+  document.getElementById('fShift').selectedIndex = 0;
+  document.getElementById('fCpu').checked = false;
+  document.getElementById('fComputer').checked = false;
+  document.getElementById('fScalance').checked = false;
+  document.getElementById('fServer').checked = false;
+  onCheckItemChange();
+  document.getElementById('fSignature').value = '';
+  document.getElementById('fRemarks').value = '';
+  resetPhotoCapture();
+  setStatus(null, '');
+}
+
+async function submitForm(){
+  const building = document.getElementById('fBuilding').value;
+  const pointName = document.getElementById('fPoint').value;
+  const serial = document.getElementById('fSerial').value.trim();
+  const date = document.getElementById('fDate').value;
+  const shift = document.getElementById('fShift').value;
+  const cpu = document.getElementById('fCpu').checked;
+  const computer = document.getElementById('fComputer').checked;
+  const scalance = document.getElementById('fScalance').checked;
+  const server = document.getElementById('fServer').checked;
+  const signature = document.getElementById('fSignature').value.trim();
+  const remarks = document.getElementById('fRemarks').value.trim();
+
+  if (!building || !pointName) return setStatus('err', 'กรุณาเลือกพื้นที่/อาคาร และจุดตรวจ DCS');
+  if (!serial) return setStatus('err', 'กรุณากรอก S/N');
+  if (!date) return setStatus('err', 'กรุณาเลือกวันที่ตรวจ');
+  if (!shift) return setStatus('err', 'กรุณาเลือกกะการทำงาน');
+  if (!signature) return setStatus('err', 'กรุณาใส่ชื่อผู้ตรวจเช็ค');
+  if ((!cpu || !computer || !scalance || !server) && !remarks) {
+    return setStatus('err', 'มีรายการที่ไม่ปกติ (CPU/COMPUTER/SCALANCE/SERVER) กรุณาระบุรายละเอียดในหมายเหตุ');
+  }
+  if (!photoDataUrl) return setStatus('err', 'กรุณาถ่ายรูปหน้างานก่อนบันทึก (ต้องถ่ายสดผ่านกล้อง)');
+
+  if (!isConfigured()) return setStatus('err', 'ยังไม่ได้ตั้งค่า Web App URL — ดูคู่มือติดตั้ง_DCS.md');
+
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  setStatus('loading', 'กำลังบันทึก...');
+
+  try {
+    const res = await fetch(CONFIG.webAppUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        token: CONFIG.token,
+        building, pointName, serial, date, shift,
+        cpu, computer, scalance, server, signature, remarks,
+        photo: photoDataUrl
+      })
+    });
+    const data = await res.json();
+    if (data.result === 'success') {
+      setStatus('ok', '✓ บันทึกข้อมูลลง Google Sheet เรียบร้อยแล้ว');
+      setTimeout(() => {
+        resetForm();
+        showView('today'); // บันทึกเสร็จแล้วกลับไปหน้า "วันนี้" ให้เห็นสถานะล่าสุดทันที
+      }, 1400);
+    } else {
+      setStatus('err', 'บันทึกไม่สำเร็จ: ' + (data.message || 'ไม่ทราบสาเหตุ'));
+    }
+  } catch (err) {
+    setStatus('err', 'เชื่อมต่อไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ---------- today view ---------- */
+
+// นับจำนวน "ตรวจแล้ว/ทั้งหมด" รวมทั้ง 2 กะการทำงาน (นับรวมทุกอาคารด้วย ไม่ขึ้นกับตัวกรองอาคาร/กะ
+// ที่เลือกอยู่ เพื่อให้ตัวเลขสรุปด้านบนคงที่ เป็นภาพรวมทั้งวัน ไม่กระโดดตามตัวกรองที่ใช้แค่ดูรายการ)
+// total = จำนวนจุดตรวจ DCS ทั้งหมด x 2 กะ, done = จำนวนที่มีคนบันทึกผลตรวจแล้ว (นับทั้ง 2 กะ)
+function computeStatsCombined(){
+  const doneSet = new Set((todayRowsCache || []).map(r => String(r.building).trim() + '|' + String(r.pointName).trim() + '|' + String(r.shift).trim()));
+  let total = 0, done = 0;
+  Object.keys(MASTER.byBuilding).forEach(b => {
+    MASTER.byBuilding[b].forEach(u => {
+      CONFIG.shifts.forEach(shift => {
+        total++;
+        if (doneSet.has(b.trim() + '|' + u.pointName.trim() + '|' + shift.trim())) done++;
+      });
+    });
+  });
+  return { total, done };
+}
+
+function renderBuildingPills(){
+  const wrap = document.getElementById('buildingPills');
+  const buildings = Object.keys(MASTER.byBuilding);
+  let html = '<button type="button" class="pill' + (uiState.building === '' ? ' active' : '') + '" data-building="">ทั้งหมด</button>';
+  buildings.forEach(b => {
+    html += '<button type="button" class="pill' + (uiState.building === b ? ' active' : '') + '" data-building="' + escapeHtml_(b) + '">' + escapeHtml_(b) + '</button>';
+  });
+  wrap.innerHTML = html;
+}
+
+function renderShiftPills(){
+  const wrap = document.getElementById('shiftPills');
+  let html = '';
+  CONFIG.shifts.forEach(s => {
+    html += '<button type="button" class="pill shift-pill' + (uiState.shift === s ? ' active' : '') + '" data-shift="' + escapeHtml_(s) + '">' + escapeHtml_(s) + '</button>';
+  });
+  wrap.innerHTML = html;
+}
+
+// เรนเดอร์แท็บ "วันนี้" ทั้งหมด (สรุปตัวเลข + ปุ่มกรอง + รายการ) จากข้อมูลที่แคชไว้ใน todayRowsCache
+// เรียกใช้ทุกครั้งที่แตะเปลี่ยนตัวกรองอาคาร/กะ โดยไม่ต้องดึงข้อมูลใหม่จากเซิร์ฟเวอร์
+function renderTodayList(){
+  renderBuildingPills();
+  renderShiftPills();
+
+  const container = document.getElementById('todayContent');
+  if (!todayRowsCache) return;
+
+  const shift = uiState.shift || CONFIG.shifts[0] || '';
+  const stats = computeStatsCombined();
+  document.getElementById('statDoneValue').textContent = stats.done + '/' + stats.total;
+  document.getElementById('statPendingValue').textContent = String(stats.total - stats.done);
+
+  const rowMap = {}; // key: building|pointName|shift -> แถวผลตรวจล่าสุดที่ตรงกัน (ใช้เปิดดูรายละเอียดตอนแตะรายการที่ตรวจเช็คแล้ว)
+  todayRowsCache.forEach(r => {
+    rowMap[String(r.building).trim() + '|' + String(r.pointName).trim() + '|' + String(r.shift).trim()] = r;
+  });
+  const buildingsToShow = uiState.building ? [uiState.building] : Object.keys(MASTER.byBuilding);
+  const showBuildingTag = !uiState.building; // ถ้ากรองอาคารแล้วไม่ต้องซ้ำชื่ออาคารในแต่ละรายการ
+
+  let html = '';
+  buildingsToShow.forEach(b => {
+    (MASTER.byBuilding[b] || []).forEach(u => {
+      const row = rowMap[b.trim() + '|' + u.pointName.trim() + '|' + shift.trim()];
+      if (row) {
+        // ตรวจเช็คแล้ว — แตะเข้าไปดูข้อมูลที่บันทึกไว้ได้ (ดูอย่างเดียว แก้ไขไม่ได้)
+        html += '<div class="check-card done clickable" data-rowindex="' + row.rowIndex + '"><div class="check-meta"><div class="check-name">' + escapeHtml_(u.pointName) + '</div>' +
+          '<div class="check-sub">' + (showBuildingTag ? escapeHtml_(b) + ' • ' : '') + escapeHtml_(shift) + '</div></div>' +
+          '<span class="badge done">✓ ตรวจเช็คแล้ว</span></div>';
+      } else {
+        const attrs = ' data-building="' + escapeHtml_(b) + '"' +
+          ' data-point="' + escapeHtml_(u.pointName) + '"' +
+          ' data-serial="' + escapeHtml_(u.serial || '') + '"' +
+          ' data-shift="' + escapeHtml_(shift) + '"';
+        html += '<div class="check-card pending clickable"' + attrs + '>' +
+          '<div class="check-icon">🖥️</div>' +
+          '<div class="check-meta"><div class="check-name">' + escapeHtml_(u.pointName) + '</div>' +
+          (showBuildingTag ? '<div class="check-sub">' + escapeHtml_(b) + '</div>' : '') +
+          '</div><span class="badge pending">⚠ ยังไม่ตรวจ</span></div>';
+      }
+    });
+  });
+  container.innerHTML = html || '<div class="empty-state">ยังไม่มีรายชื่อจุดตรวจ DCS ในชีตต้นแบบ (หรืออาคารที่เลือกไม่มีจุดตรวจ)</div>';
+}
+
+// เปิดหน้ารายละเอียด (ดูอย่างเดียว) ของแถวที่แตะเข้ามาในแท็บ "วันนี้" — rowIndex มาจาก data-rowindex ของการ์ดที่แตะ
+function openTodayDetail(rowIndex){
+  const row = (todayRowsCache || []).find(r => String(r.rowIndex) === String(rowIndex));
+  if (!row) return;
+
+  const fields = [
+    ['พื้นที่/อาคาร', row.building],
+    ['ชื่อจุดตรวจ DCS', row.pointName],
+    ['S/N', row.serial || '-'],
+    ['วันที่ตรวจ', formatThaiDate(row.date)],
+    ['กะการทำงาน', row.shift],
+    ['CPU', (row.cpu === 'ปกติ' ? '✓ ปกติ' : '✕ ไม่ปกติ')],
+    ['COMPUTER', (row.computer === 'ปกติ' ? '✓ ปกติ' : '✕ ไม่ปกติ')],
+    ['SCALANCE', (row.scalance === 'ปกติ' ? '✓ ปกติ' : '✕ ไม่ปกติ')],
+    ['SERVER', (row.server === 'ปกติ' ? '✓ ปกติ' : '✕ ไม่ปกติ')],
+    ['ผู้ตรวจเช็ค', row.signature || '-'],
+    ['หมายเหตุ', row.remarks || '-']
+  ];
+  document.getElementById('todayDetailGrid').innerHTML = fields.map(f =>
+    '<div class="ro-field"><div class="ro-label">' + escapeHtml_(f[0]) + '</div><div class="ro-value">' + escapeHtml_(String(f[1])) + '</div></div>'
+  ).join('');
+
+  const photoWrap = document.getElementById('todayPhotoWrap');
+  if (row.photoUrl) {
+    photoWrap.innerHTML = '<label>รูปถ่ายหน้างาน</label>' +
+      '<a href="' + escapeHtml_(row.photoUrl) + '" target="_blank" rel="noopener">' +
+      '<img src="' + escapeHtml_(row.photoUrl) + '" style="width:100%;border-radius:10px;border:1px solid var(--border);display:block;">' +
+      '</a>';
+  } else {
+    photoWrap.innerHTML = '<label>รูปถ่ายหน้างาน</label><div class="hint-small">ไม่มีรูปถ่ายแนบมา</div>';
+  }
+
+  document.getElementById('todayListWrap').style.display = 'none';
+  document.getElementById('todayDetailWrap').style.display = '';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function closeTodayDetail(){
+  document.getElementById('todayDetailWrap').style.display = 'none';
+  document.getElementById('todayListWrap').style.display = '';
+}
+
+async function loadToday(){
+  closeTodayDetail(); // สลับแท็บ/รีเฟรชมาใหม่ ให้กลับไปที่หน้ารายการก่อนเสมอ
+  const container = document.getElementById('todayContent');
+  updateTodayDateLabel();
+  if (!isConfigured()) {
+    container.innerHTML = '<div class="empty-state">ยังไม่ได้ตั้งค่า Web App URL — ดูคู่มือติดตั้ง_DCS.md</div>';
+    return;
+  }
+  container.innerHTML = '<div class="empty-state">กำลังโหลด...</div>';
+  if (!uiState.shift) uiState.shift = detectCurrentShift();
+  // ดึงรายชื่อจุดตรวจ DCS ต้นแบบ (mode=master) กับผลตรวจของวันที่เลือก "พร้อมกัน" แทนที่จะรอ
+  // ให้ดึงรายชื่อเสร็จก่อนแล้วค่อยเริ่มดึงผลตรวจ — mode=master เปิดไฟล์ชีตต้นแบบภายนอก
+  // ซึ่งช้าโดยธรรมชาติ (แก้ที่โค้ดไม่ได้) ถ้ารอทีละอย่างจะยิ่งรวมเวลาช้าซ้อนกันสองต่อ
+  const masterPromise = fetchMasterData().then(() => {
+    renderBuildingPills();
+    renderShiftPills();
+  });
+  try {
+    const url = new URL(CONFIG.webAppUrl);
+    url.searchParams.set('token', CONFIG.token);
+    url.searchParams.set('date', selectedDate); // ดึงผลตรวจของ "วันที่กำลังดูอยู่" ไม่ใช่วันนี้จริงเสมอไป
+    url.searchParams.set('_', Date.now()); // กันเบราว์เซอร์/Google แคชผลลัพธ์เก่า
+    const fetchPromise = fetch(url.toString(), { cache: 'no-store' });
+    const results = await Promise.all([masterPromise, fetchPromise]);
+    const res = results[1];
+    const data = await res.json();
+    if (data.result !== 'success') {
+      container.innerHTML = '<div class="empty-state">โหลดข้อมูลไม่สำเร็จ: ' + (data.message || '') + '</div>';
+      return;
+    }
+    todayRowsCache = data.rows;
+    renderTodayList();
+  } catch (err) {
+    container.innerHTML = '<div class="empty-state">เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่</div>';
+  }
+}
+
+/* ---------- verify (ตรวจสอบข้อมูล) view — หัวหน้าชุดตรวจทานผลที่พนักงานบันทึกมาแล้วยืนยัน ---------- */
+let verifyState = { building: '', shift: '', date: todayStr() }; // ตัวกรองของแท็บนี้ — แยกจากแท็บ "วันนี้" โดยเฉพาะ
+let verifyRowsCache = null; // แคชผลตรวจของ verifyState.date ที่ดึงมาล่าสุด
+let verifyCurrentRow = null; // แถวที่กำลังเปิดดูอยู่ในหน้ารายละเอียดตอนนี้ (ถ้ามี)
+
+function updateVerifyDateLabel(){
+  document.getElementById('verifyDateText').textContent = '📅 วันที่: ' + formatThaiDate(verifyState.date);
+  const input = document.getElementById('verifyDateInput');
+  input.max = todayStr(); // เลือกดูวันที่ล่วงหน้าไม่ได้
+  input.value = verifyState.date;
+  document.getElementById('btnVerifyJumpToday').style.display = (verifyState.date === todayStr()) ? 'none' : '';
+}
+function onVerifyDateChange(){
+  const val = document.getElementById('verifyDateInput').value;
+  verifyState.date = val || todayStr();
+  updateVerifyDateLabel();
+  loadVerify();
+}
+function verifyJumpToday(){
+  verifyState.date = todayStr();
+  updateVerifyDateLabel();
+  loadVerify();
+}
+
+function renderVerifyBuildingPills(){
+  const wrap = document.getElementById('verifyBuildingPills');
+  const buildings = Object.keys(MASTER.byBuilding);
+  let html = '<button type="button" class="pill' + (verifyState.building === '' ? ' active' : '') + '" data-building="">ทั้งหมด</button>';
+  buildings.forEach(b => {
+    html += '<button type="button" class="pill' + (verifyState.building === b ? ' active' : '') + '" data-building="' + escapeHtml_(b) + '">' + escapeHtml_(b) + '</button>';
+  });
+  wrap.innerHTML = html;
+}
+function renderVerifyShiftPills(){
+  const wrap = document.getElementById('verifyShiftPills');
+  let html = '';
+  CONFIG.shifts.forEach(s => {
+    html += '<button type="button" class="pill shift-pill' + (verifyState.shift === s ? ' active' : '') + '" data-shift="' + escapeHtml_(s) + '">' + escapeHtml_(s) + '</button>';
+  });
+  wrap.innerHTML = html;
+}
+
+// เรนเดอร์รายการของแท็บ "ตรวจสอบข้อมูล" — สำหรับจุดตรวจ DCS แต่ละจุดในกะที่เลือก มี 3 สถานะได้:
+// 1) พนักงานยังไม่ได้บันทึกผลตรวจ (ไม่มีแถวใน log)      -> "ยังไม่มีข้อมูล" (สีเทา, แตะไม่ได้)
+// 2) พนักงานบันทึกแล้ว แต่หัวหน้าชุดยังไม่ยืนยัน           -> "รอตรวจสอบ" (สีแดง/ชมพู, แตะเข้าไปดูได้)
+// 3) หัวหน้าชุดยืนยันแล้ว (มีค่าในคอลัมน์ verifiedBy)      -> "ตรวจสอบแล้ว" (สีเขียว, แตะเข้าไปดูซ้ำได้)
+function renderVerifyList(){
+  renderVerifyBuildingPills();
+  renderVerifyShiftPills();
+
+  const container = document.getElementById('verifyContent');
+  if (!verifyRowsCache) return;
+
+  const shift = verifyState.shift || CONFIG.shifts[0] || '';
+  const rowMap = {}; // key: building|pointName|shift -> แถวล่าสุดที่ตรงกัน
+  verifyRowsCache.forEach(r => {
+    rowMap[String(r.building).trim() + '|' + String(r.pointName).trim() + '|' + String(r.shift).trim()] = r;
+  });
+
+  // สรุปตัวเลขด้านบนนับรวมทั้ง 2 กะการทำงาน (และทุกอาคาร) เสมอ ไม่ขึ้นกับตัวกรองที่เลือกอยู่
+  // ส่วนรายการด้านล่างยังกรองตามกะที่เลือกอยู่ (ตัวแปร shift) เหมือนเดิม
+  let totalSubmitted = 0, totalVerified = 0;
+  Object.keys(MASTER.byBuilding).forEach(b => {
+    MASTER.byBuilding[b].forEach(u => {
+      CONFIG.shifts.forEach(sh => {
+        const row = rowMap[b.trim() + '|' + u.pointName.trim() + '|' + sh.trim()];
+        if (row) {
+          totalSubmitted++;
+          if (row.verifiedBy) totalVerified++;
+        }
+      });
+    });
+  });
+  document.getElementById('verifyStatDoneValue').textContent = totalVerified + '/' + totalSubmitted;
+  document.getElementById('verifyStatPendingValue').textContent = String(totalSubmitted - totalVerified);
+
+  const buildingsToShow = verifyState.building ? [verifyState.building] : Object.keys(MASTER.byBuilding);
+  const showBuildingTag = !verifyState.building;
+
+  let html = '';
+  buildingsToShow.forEach(b => {
+    (MASTER.byBuilding[b] || []).forEach(u => {
+      const key = b.trim() + '|' + u.pointName.trim() + '|' + shift.trim();
+      const row = rowMap[key];
+      if (!row) {
+        html += '<div class="check-card none"><div class="check-meta"><div class="check-name">' + escapeHtml_(u.pointName) + '</div>' +
+          (showBuildingTag ? '<div class="check-sub">' + escapeHtml_(b) + '</div>' : '') +
+          '</div><span class="badge none">ยังไม่มีข้อมูล</span></div>';
+      } else if (row.verifiedBy) {
+        // ตรวจสอบแล้ว — แตะเข้าไปดูข้อมูลได้ แต่เป็นการดูอย่างเดียว (เปลี่ยนค่า/เปลี่ยนคนตรวจสอบไม่ได้อีก)
+        html += '<div class="check-card done clickable" data-rowindex="' + row.rowIndex + '"><div class="check-meta"><div class="check-name">' + escapeHtml_(u.pointName) + '</div>' +
+          '<div class="check-sub">' + (showBuildingTag ? escapeHtml_(b) + ' • ' : '') + escapeHtml_(shift) + '</div></div>' +
+          '<span class="badge done">✓ ตรวจสอบแล้ว</span></div>';
+      } else {
+        html += '<div class="check-card pending clickable" data-rowindex="' + row.rowIndex + '">' +
+          '<div class="check-icon">🖥️</div>' +
+          '<div class="check-meta"><div class="check-name">' + escapeHtml_(u.pointName) + '</div>' +
+          (showBuildingTag ? '<div class="check-sub">' + escapeHtml_(b) + '</div>' : '') +
+          '</div><span class="badge pending">⏳ รอตรวจสอบ</span></div>';
+      }
+    });
+  });
+  container.innerHTML = html || '<div class="empty-state">ยังไม่มีรายชื่อจุดตรวจ DCS ในชีตต้นแบบ (หรืออาคารที่เลือกไม่มีจุดตรวจ)</div>';
+}
+
+async function loadVerify(){
+  closeVerifyDetail(); // สลับแท็บมาใหม่ ให้กลับไปที่หน้ารายการก่อนเสมอ
+  const container = document.getElementById('verifyContent');
+  updateVerifyDateLabel();
+  if (!isConfigured()) {
+    container.innerHTML = '<div class="empty-state">ยังไม่ได้ตั้งค่า Web App URL — ดูคู่มือติดตั้ง_DCS.md</div>';
+    return;
+  }
+  container.innerHTML = '<div class="empty-state">กำลังโหลด...</div>';
+  if (!verifyState.shift) verifyState.shift = detectCurrentShift();
+  // ดึงรายชื่อจุดตรวจ DCS ต้นแบบกับผลตรวจของวันที่เลือก "พร้อมกัน" เช่นเดียวกับแท็บ "วันนี้"
+  const masterPromise = fetchMasterData().then(() => {
+    renderVerifyBuildingPills();
+    renderVerifyShiftPills();
+  });
+  try {
+    const url = new URL(CONFIG.webAppUrl);
+    url.searchParams.set('token', CONFIG.token);
+    url.searchParams.set('date', verifyState.date);
+    url.searchParams.set('_', Date.now()); // กันเบราว์เซอร์/Google แคชผลลัพธ์เก่า
+    const fetchPromise = fetch(url.toString(), { cache: 'no-store' });
+    const results = await Promise.all([masterPromise, fetchPromise]);
+    const res = results[1];
+    const data = await res.json();
+    if (data.result !== 'success') {
+      container.innerHTML = '<div class="empty-state">โหลดข้อมูลไม่สำเร็จ: ' + (data.message || '') + '</div>';
+      return;
+    }
+    verifyRowsCache = data.rows;
+    renderVerifyList();
+  } catch (err) {
+    container.innerHTML = '<div class="empty-state">เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่</div>';
+  }
+}
+
+// ปุ่ม "ส่งรายงานมาตรฐานประจำเดือนนี้ (Excel)" — สั่งให้ Code.gs รวบรวมผลตรวจของเดือนปัจจุบันที่
+// หัวหน้าชุดตรวจสอบ (ยืนยัน) แล้วเท่านั้น กรอกลงฟอร์มมาตรฐาน F-IN-009 (แยก 2 ไฟล์ตามกลุ่มอาคาร แต่ละไฟล์
+// มีหลายชีต แยกตามจุดตรวจ DCS แต่ละจุด) แล้วส่งเป็นไฟล์ Excel แนบไปกับอีเมลที่ตั้งไว้ล่วงหน้าในโค้ด (REPORT_EMAIL_TO)
+async function sendMonthlyReport(){
+  if (!isConfigured()) return;
+  const btn = document.getElementById('btnSendMonthlyReport');
+  const statusEl = document.getElementById('reportStatusMsg');
+  const setReportStatus = (type, text) => {
+    statusEl.className = 'status-msg' + (type ? ' ' + type : '');
+    statusEl.textContent = text || '';
+  };
+
+  btn.disabled = true;
+  setReportStatus('loading', 'กำลังสร้างและส่งรายงาน... (อาจใช้เวลาสักครู่ถ้ามีจุดตรวจ DCS หลายจุด)');
+  try {
+    const now = new Date();
+    const res = await fetch(CONFIG.webAppUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        token: CONFIG.token,
+        mode: 'sendMonthlyReport',
+        year: now.getFullYear(),
+        month: now.getMonth() + 1 // เดือนปัจจุบันเสมอ (getMonth() นับจาก 0 จึง +1)
+      })
+    });
+    const data = await res.json();
+    if (data.result === 'success') {
+      setReportStatus('ok', '✓ ส่งรายงานไปยังอีเมลเรียบร้อยแล้ว');
+    } else {
+      setReportStatus('err', 'ส่งรายงานไม่สำเร็จ: ' + (data.message || ''));
+    }
+  } catch (err) {
+    setReportStatus('err', 'เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// เปิดหน้ารายละเอียด (ดูอย่างเดียว) ของแถวที่แตะเข้ามา — rowIndex มาจาก data-rowindex ของการ์ดที่แตะ
+function openVerifyDetail(rowIndex){
+  const row = (verifyRowsCache || []).find(r => String(r.rowIndex) === String(rowIndex));
+  if (!row) return;
+  verifyCurrentRow = row;
+
+  const fields = [
+    ['พื้นที่/อาคาร', row.building],
+    ['ชื่อจุดตรวจ DCS', row.pointName],
+    ['S/N', row.serial || '-'],
+    ['วันที่ตรวจ', formatThaiDate(row.date)],
+    ['กะการทำงาน', row.shift],
+    ['CPU', (row.cpu === 'ปกติ' ? '✓ ปกติ' : '✕ ไม่ปกติ')],
+    ['COMPUTER', (row.computer === 'ปกติ' ? '✓ ปกติ' : '✕ ไม่ปกติ')],
+    ['SCALANCE', (row.scalance === 'ปกติ' ? '✓ ปกติ' : '✕ ไม่ปกติ')],
+    ['SERVER', (row.server === 'ปกติ' ? '✓ ปกติ' : '✕ ไม่ปกติ')],
+    ['ผู้ตรวจเช็ค (พนักงาน)', row.signature || '-'],
+    ['หมายเหตุ', row.remarks || '-']
+  ];
+  document.getElementById('verifyDetailGrid').innerHTML = fields.map(f =>
+    '<div class="ro-field"><div class="ro-label">' + escapeHtml_(f[0]) + '</div><div class="ro-value">' + escapeHtml_(String(f[1])) + '</div></div>'
+  ).join('');
+
+  const photoWrap = document.getElementById('verifyPhotoWrap');
+  if (row.photoUrl) {
+    photoWrap.innerHTML = '<label>รูปถ่ายหน้างาน</label>' +
+      '<a href="' + escapeHtml_(row.photoUrl) + '" target="_blank" rel="noopener">' +
+      '<img src="' + escapeHtml_(row.photoUrl) + '" style="width:100%;border-radius:10px;border:1px solid var(--border);display:block;">' +
+      '</a>';
+  } else {
+    photoWrap.innerHTML = '<label>รูปถ่ายหน้างาน</label><div class="hint-small">ไม่มีรูปถ่ายแนบมา</div>';
+  }
+
+  // ถ้ารายการนี้ยืนยันไปแล้ว: โชว์เฉพาะข้อมูลผู้ตรวจสอบแบบดูอย่างเดียว ซ่อนช่องกรอก/ปุ่มยืนยัน
+  // ไปเลย เพื่อไม่ให้เปลี่ยนค่าหรือเปลี่ยนคนตรวจสอบได้อีกหลังยืนยันแล้ว
+  const titleEl = document.getElementById('verifyConfirmCardTitle');
+  const readonlyEl = document.getElementById('verifyReadonlyInfo');
+  const editWrap = document.getElementById('verifyEditWrap');
+  const confirmBtn = document.getElementById('verifyConfirmBtn');
+  const cancelBtn = document.getElementById('verifyCancelBtn');
+
+  if (row.verifiedBy) {
+    titleEl.innerHTML = '<span class="dot">✓</span> ผลการตรวจสอบของหัวหน้าชุด (ดูอย่างเดียว)';
+    readonlyEl.innerHTML =
+      '<div class="ro-field"><div class="ro-label">ผู้ตรวจสอบ (หัวหน้าชุด)</div><div class="ro-value">' + escapeHtml_(row.verifiedBy) + '</div></div>' +
+      '<div class="ro-field"><div class="ro-label">เวลาที่ยืนยันตรวจสอบ</div><div class="ro-value">' + (row.verifiedAt ? escapeHtml_(new Date(row.verifiedAt).toLocaleString('th-TH')) : '-') + '</div></div>';
+    readonlyEl.style.display = '';
+    editWrap.style.display = 'none';
+    confirmBtn.style.display = 'none';
+    cancelBtn.textContent = 'กลับ';
+  } else {
+    titleEl.innerHTML = '<span class="dot">✓</span> ยืนยันการตรวจสอบของหัวหน้าชุด';
+    readonlyEl.style.display = 'none';
+    editWrap.style.display = '';
+    confirmBtn.style.display = '';
+    cancelBtn.textContent = 'ยกเลิก';
+    document.getElementById('verifierName').value = '';
+  }
+  setVerifyStatus(null, '');
+
+  document.getElementById('verifyListWrap').style.display = 'none';
+  document.getElementById('verifyDetailWrap').style.display = '';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function closeVerifyDetail(){
+  verifyCurrentRow = null;
+  document.getElementById('verifyDetailWrap').style.display = 'none';
+  document.getElementById('verifyListWrap').style.display = '';
+}
+
+function setVerifyStatus(type, text){
+  const el = document.getElementById('verifyStatusMsg');
+  el.className = 'status-msg' + (type ? ' ' + type : '');
+  el.textContent = text || '';
+}
+
+// บันทึกการยืนยันของหัวหน้าชุด — อัปเดตแถวเดิมของพนักงานในชีต (ไม่สร้างแถวใหม่)
+async function submitVerify(){
+  if (!verifyCurrentRow) return;
+  const verifierName = document.getElementById('verifierName').value.trim();
+  if (!verifierName) return setVerifyStatus('err', 'กรุณาใส่ชื่อหัวหน้าชุดผู้ตรวจสอบ');
+  if (!isConfigured()) return setVerifyStatus('err', 'ยังไม่ได้ตั้งค่า Web App URL');
+
+  const btn = document.getElementById('verifyConfirmBtn');
+  btn.disabled = true;
+  setVerifyStatus('loading', 'กำลังบันทึก...');
+  try {
+    const res = await fetch(CONFIG.webAppUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        token: CONFIG.token,
+        mode: 'verify',
+        rowIndex: verifyCurrentRow.rowIndex,
+        building: verifyCurrentRow.building,
+        pointName: verifyCurrentRow.pointName,
+        date: verifyCurrentRow.date,
+        shift: verifyCurrentRow.shift,
+        verifiedBy: verifierName
+      })
+    });
+    const data = await res.json();
+    if (data.result === 'success') {
+      setVerifyStatus('ok', '✓ บันทึกการตรวจสอบเรียบร้อยแล้ว');
+      setTimeout(() => { closeVerifyDetail(); loadVerify(); }, 1200);
+    } else {
+      setVerifyStatus('err', 'บันทึกไม่สำเร็จ: ' + (data.message || 'ไม่ทราบสาเหตุ'));
+    }
+  } catch (err) {
+    setVerifyStatus('err', 'เชื่อมต่อไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
+  } finally {
+    btn.disabled = false;
+  }
+}
+</script>
+</body>
+</html>

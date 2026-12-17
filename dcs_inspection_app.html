@@ -1307,7 +1307,7 @@ function renderTodayList(){
       const row = rowMap[b.trim() + '|' + u.pointName.trim() + '|' + shift.trim()];
       if (row) {
         // ตรวจเช็คแล้ว — แตะเข้าไปดูข้อมูลที่บันทึกไว้ได้ (แก้ไขได้ถ้าหัวหน้าชุดยังไม่ยืนยัน)
-        const lockTag = row.verifiedBy ? ' • 🔒 หัวหน้ายืนยันแล้ว' : ' • ✏️ ยังแก้ไขได้';
+        const lockTag = row.verifiedBy ? ' • 🔒' : ''; // ยืนยันแล้ว = แสดงลูกกุญแจ / ยังไม่ยืนยัน = ไม่แสดงอะไร (ยังแก้ไขได้)
         html += '<div class="check-card done clickable" data-rowindex="' + row.rowIndex + '"><div class="check-meta"><div class="check-name">' + escapeHtml_(u.pointName) + '</div>' +
           '<div class="check-sub">' + (showBuildingTag ? escapeHtml_(b) + ' • ' : '') + escapeHtml_(shift) + lockTag + '</div></div>' +
           '<span class="badge done">✓ ตรวจเช็คแล้ว</span></div>';

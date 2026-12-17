@@ -207,6 +207,25 @@
   .status-msg.ok{ display:block; background:#e7f7ec; color:var(--ok); }
   .status-msg.err{ display:block; background:#fdeceb; color:var(--bad); }
   .status-msg.loading{ display:block; background:#eef1f8; color:var(--muted); }
+  #reportStatusMsg{ white-space:pre-line; line-height:1.55; } /* ให้ข้อความหลังส่งรายงานขึ้นบรรทัดใหม่ได้ด้วย \n */
+
+  /* ===== แก้ไขข้อมูลที่บันทึกไว้ (ก่อนหัวหน้าชุดยืนยัน) ===== */
+  .edit-banner{
+    background:#fff4e0; border:1px solid #f4d38c; color:#8a5a00;
+    padding:11px 13px; border-radius:12px; font-size:12.5px; line-height:1.55; margin-bottom:14px;
+  }
+  .edit-banner strong{ display:block; font-size:13.5px; margin-bottom:2px; }
+  .state-note{
+    padding:9px 12px; border-radius:10px; font-size:12.5px; font-weight:600;
+    line-height:1.5; margin-bottom:6px;
+  }
+  .state-note.locked{ background:#e7f7ec; color:var(--ok); }
+  .state-note.editable{ background:#fff4e0; color:#8a5a00; }
+  .btn-edit{
+    width:100%; margin-top:14px; background:#fff; color:var(--blue);
+    border:1.5px solid var(--blue);
+  }
+  .ro-value.edited{ color:#8a5a00; }
 
   /* Today / History views */
   .view-header{
@@ -384,18 +403,21 @@
         <div class="pill-row" id="buildingPills"></div>
         <div class="pill-row" id="shiftPills"></div>
 
-        <div class="hint-small" style="margin:0 2px 10px;">แตะรายการ "ยังไม่ตรวจ" เพื่อไปกรอกข้อมูล หรือแตะรายการ "ตรวจเช็คแล้ว" เพื่อดูข้อมูลที่บันทึกไว้ (ดูอย่างเดียว)</div>
+        <div class="hint-small" style="margin:0 2px 10px;">แตะรายการ "ยังไม่ตรวจ" เพื่อไปกรอกข้อมูล หรือแตะรายการ "ตรวจเช็คแล้ว" เพื่อดูข้อมูลที่บันทึกไว้ — แก้ไขได้จนกว่าหัวหน้าชุดจะกดยืนยันการตรวจสอบ</div>
 
         <div id="todayContent"><div class="empty-state">กำลังโหลด...</div></div>
       </div>
 
-      <!-- หน้ารายละเอียด (ดูอย่างเดียว แก้ไขไม่ได้) — แสดงตอนแตะรายการ "ตรวจเช็คแล้ว" -->
+      <!-- หน้ารายละเอียด — แสดงตอนแตะรายการ "ตรวจเช็คแล้ว"
+           ถ้าหัวหน้าชุดยังไม่ยืนยัน จะมีปุ่ม "แก้ไขข้อมูล / รูปถ่าย" ให้กด / ถ้ายืนยันแล้วจะเป็นดูอย่างเดียว -->
       <div id="todayDetailWrap" style="display:none;">
         <button type="button" class="btn-refresh" style="margin-bottom:12px;" onclick="closeTodayDetail()">← กลับไปหน้ารายการ</button>
         <div class="card">
-          <h2><span class="dot">📋</span> ข้อมูลที่บันทึกไว้ (ดูอย่างเดียว แก้ไขไม่ได้)</h2>
+          <h2 id="todayDetailTitle"><span class="dot">📋</span> ข้อมูลที่บันทึกไว้</h2>
+          <div id="todayDetailState"></div>
           <div id="todayDetailGrid"></div>
           <div class="field" id="todayPhotoWrap" style="margin-top:12px;"></div>
+          <button type="button" class="btn-edit" id="btnEditRecord" style="display:none;" onclick="startEditFromToday()">✏️ แก้ไขข้อมูล / รูปถ่าย</button>
         </div>
       </div>
 
@@ -403,6 +425,14 @@
 
     <!-- ===== FORM VIEW ===== -->
     <section id="view-form" class="view">
+      <!-- แถบแจ้งเตือน "กำลังแก้ไข" — แสดงเฉพาะตอนเข้ามาจากปุ่ม "แก้ไขข้อมูล / รูปถ่าย" ในแท็บวันนี้ -->
+      <div id="editBanner" class="edit-banner" style="display:none;">
+        <strong>✏️ กำลังแก้ไขข้อมูลที่บันทึกไว้</strong>
+        แก้ได้: ผลตรวจ, S/N, ชื่อผู้ตรวจเช็ค, หมายเหตุ และรูปถ่าย<br>
+        แก้ไม่ได้: พื้นที่/อาคาร, จุดตรวจ, วันที่ และกะ<br>
+        แก้ไขได้จนกว่าหัวหน้าชุดจะกดยืนยันการตรวจสอบเท่านั้น
+      </div>
+
       <div class="card">
         <h2><span class="dot">📋</span> ข้อมูลการตรวจ</h2>
 
@@ -495,18 +525,20 @@
           <video id="cameraVideo" autoplay playsinline muted style="display:none; width:100%; border-radius:10px; background:#000; margin-bottom:8px;"></video>
           <canvas id="cameraCanvas" style="display:none;"></canvas>
           <img id="photoPreview" style="display:none; width:100%; border-radius:10px; margin-bottom:8px;">
+          <div class="hint-small" id="photoModeHint" style="display:none; margin:0 0 8px; color:#8a5a00; font-weight:600;"></div>
           <div class="btnbar">
             <button type="button" class="btn-cancel" id="btnOpenCamera" onclick="openCamera()">📷 เปิดกล้องถ่ายรูป</button>
             <button type="button" class="btn-submit" id="btnCapture" style="display:none;" onclick="capturePhoto()">ถ่ายภาพ</button>
           </div>
           <button type="button" class="btn-refresh" id="btnRetake" style="display:none; margin-top:8px; width:100%; border-radius:10px; padding:10px;" onclick="retakePhoto()">ถ่ายใหม่</button>
+          <button type="button" class="btn-refresh" id="btnUseOldPhoto" style="display:none; margin-top:8px; width:100%; border-radius:10px; padding:10px;" onclick="useOldPhoto()">↩ ใช้รูปเดิม (ไม่เปลี่ยนรูป)</button>
           <div id="cameraError" class="status-msg err" style="display:none; margin-top:8px;"></div>
         </div>
 
         <div id="statusMsg" class="status-msg"></div>
 
         <div class="btnbar" style="margin-top:14px;">
-          <button class="btn-cancel" onclick="resetForm()">ยกเลิก</button>
+          <button class="btn-cancel" onclick="cancelForm()">ยกเลิก</button>
           <button class="btn-submit" id="submitBtn" onclick="submitForm()">บันทึกลง Google Sheet</button>
         </div>
       </div>
@@ -638,6 +670,17 @@ function formatThaiDate(dstr){
   const d = new Date(dstr + 'T00:00:00');
   if (isNaN(d.getTime())) return dstr;
   return d.getDate() + ' ' + THAI_MONTHS[d.getMonth()] + ' ' + d.getFullYear() + ' (' + THAI_WEEKDAYS[d.getDay()] + ')';
+}
+
+// แปลงเวลา (ข้อความ ISO จาก Code.gs) เป็นรูปแบบสั้นแบบไทย ปี พ.ศ. เช่น "16 ธ.ค. 2569 21:13"
+// ใช้กับข้อความ "ส่งรายงานเดือนนี้ล่าสุดเมื่อ ..." ใต้ปุ่มส่งรายงาน (เวลาเป็นเวลาของเครื่องที่เปิดแอป)
+const THAI_MONTHS_SHORT = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+function formatThaiDateTimeShort(iso){
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return String(iso || '');
+  const pad = n => ('0' + n).slice(-2);
+  return d.getDate() + ' ' + THAI_MONTHS_SHORT[d.getMonth()] + ' ' + (d.getFullYear() + 543) + ' ' +
+    pad(d.getHours()) + ':' + pad(d.getMinutes());
 }
 
 // เดาว่าตอนนี้อยู่ในกะไหน โดยอ่านช่วงเวลา "HH.MM - HH.MM" ที่ฝังอยู่ในชื่อกะ (CONFIG.shifts)
@@ -818,6 +861,7 @@ function escapeHtml_(str){
 // ไปหน้า "กรอกข้อมูล" พร้อมเลือกพื้นที่/อาคาร, ชื่อจุดตรวจ DCS, S/N และกะ ให้อัตโนมัติ
 // ใช้เมื่อแตะรายการ "ยังไม่ตรวจ" จากแท็บ "วันนี้"
 function goToForm(building, pointName, serial, shift){
+  exitEditMode(); // เผื่อค้างโหมดแก้ไขอยู่ — การกรอกรายการใหม่ต้องเริ่มเป็นโหมดบันทึกใหม่เสมอ
   showView('form');
   const buildingSel = document.getElementById('fBuilding');
   buildingSel.value = building;
@@ -874,6 +918,7 @@ async function openCamera(){
       audio: false
     });
   } catch (err) {
+    resetPhotoCapture(); // คืนปุ่ม "เปิดกล้อง" (และรูปเดิม ถ้ากำลังแก้ไข) ให้กดลองใหม่ได้
     showCameraError('เปิดกล้องไม่สำเร็จ กรุณาอนุญาตให้เว็บนี้ใช้กล้องในเบราว์เซอร์ของคุณ');
     return;
   }
@@ -885,6 +930,7 @@ async function openCamera(){
   document.getElementById('btnCapture').style.display = '';
   document.getElementById('btnRetake').style.display = 'none';
   photoDataUrl = null;
+  refreshPhotoEditUi();
 }
 
 function capturePhoto(){
@@ -905,6 +951,7 @@ function capturePhoto(){
   preview.style.display = 'block';
   document.getElementById('btnCapture').style.display = 'none';
   document.getElementById('btnRetake').style.display = '';
+  refreshPhotoEditUi();
 }
 
 function retakePhoto(){
@@ -924,6 +971,107 @@ function resetPhotoCapture(){
   document.getElementById('btnOpenCamera').style.display = '';
   document.getElementById('btnCapture').style.display = 'none';
   document.getElementById('btnRetake').style.display = 'none';
+  // โหมดแก้ไข: แสดงรูปเดิมที่บันทึกไว้เป็นค่าเริ่มต้น (ถ้าไม่ถ่ายใหม่ จะใช้รูปเดิมต่อ)
+  if (editingRow && editingRow.photoUrl) {
+    const preview = document.getElementById('photoPreview');
+    preview.src = editingRow.photoUrl;
+    preview.style.display = 'block';
+  }
+  refreshPhotoEditUi();
+}
+
+// ส่วนเสริมของช่องรูปถ่ายตอน "แก้ไขข้อมูล": บอกว่าตอนนี้จะใช้รูปเดิมหรือรูปใหม่ และโชว์ปุ่ม "ใช้รูปเดิม"
+// เมื่อเริ่มถ่ายรูปใหม่แล้ว (ตอนบันทึกปกติที่ไม่ใช่โหมดแก้ไข ฟังก์ชันนี้จะซ่อนทุกอย่างไว้ หน้าตาเหมือนเดิม)
+function refreshPhotoEditUi(){
+  const hint = document.getElementById('photoModeHint');
+  const useOldBtn = document.getElementById('btnUseOldPhoto');
+  const hasOld = !!(editingRow && editingRow.photoUrl);
+  document.getElementById('btnOpenCamera').textContent = hasOld ? '📷 ถ่ายรูปใหม่แทนรูปเดิม' : '📷 เปิดกล้องถ่ายรูป';
+  if (!hasOld) {
+    hint.style.display = 'none';
+    useOldBtn.style.display = 'none';
+    return;
+  }
+  hint.style.display = '';
+  if (photoDataUrl) hint.textContent = 'รูปใหม่ — จะใช้แทนรูปเดิมเมื่อกด "บันทึกการแก้ไข"';
+  else if (cameraStream) hint.textContent = 'กำลังถ่ายรูปใหม่...';
+  else hint.textContent = 'รูปเดิมที่บันทึกไว้ — ถ้าไม่ถ่ายใหม่ ระบบจะใช้รูปนี้ต่อ';
+  useOldBtn.style.display = (photoDataUrl || cameraStream) ? '' : 'none';
+}
+
+// ยกเลิกรูปใหม่ (หรือปิดกล้องที่เปิดอยู่) แล้วกลับไปใช้รูปเดิม — ใช้ในโหมดแก้ไขเท่านั้น
+function useOldPhoto(){
+  resetPhotoCapture();
+}
+
+/* ---------- แก้ไขข้อมูลที่บันทึกไว้ (ทำได้จนกว่าหัวหน้าชุดจะยืนยันการตรวจสอบ) ----------
+   ใช้หน้า "กรอกข้อมูล" เดิมในโหมดแก้ไข: เติมค่าเดิมให้ครบ ล็อกช่องที่ใช้ระบุรายการ (อาคาร/จุดตรวจ/วันที่/กะ)
+   แล้วตอนกดบันทึกจะส่ง mode:'update' ไปแก้แถวเดิมในชีต (ไม่สร้างแถวใหม่)
+   หมายเหตุ: ปุ่มแก้ไขถูกซ่อนไว้ถ้ายืนยันแล้ว แต่ตัวตัดสินจริงคือ Code.gs (handleUpdate_) ที่เช็คซ้ำทุกครั้ง
+   เพราะหัวหน้าชุดอาจกดยืนยันไประหว่างที่พนักงานเปิดหน้าแก้ไขค้างไว้ */
+let editingRow = null;      // แถวที่กำลังแก้ไขอยู่ (null = โหมดบันทึกใหม่ตามปกติ)
+let todayCurrentRow = null; // แถวที่กำลังเปิดดูอยู่ในหน้ารายละเอียดของแท็บ "วันนี้"
+
+// เลือกค่าใน <select> ถ้าไม่มีตัวเลือกนั้นอยู่ (เช่น ชื่อในชีตต้นแบบถูกเปลี่ยนไปแล้ว) ให้เพิ่มตัวเลือกเข้าไปก่อน
+function setSelectValue(sel, value){
+  value = String(value || '');
+  if (!Array.from(sel.options).some(o => o.value === value)) {
+    const opt = document.createElement('option');
+    opt.value = value; opt.textContent = value;
+    sel.appendChild(opt);
+  }
+  sel.value = value;
+}
+
+function startEditFromToday(){
+  if (todayCurrentRow && !todayCurrentRow.verifiedBy) startEdit(todayCurrentRow);
+}
+
+function startEdit(row){
+  editingRow = row;
+  showView('form');
+
+  const buildingSel = document.getElementById('fBuilding');
+  setSelectValue(buildingSel, row.building);
+  onBuildingChange(); // สร้างรายชื่อจุดตรวจของอาคารนี้ (และล้าง S/N) จึงต้องเติม S/N ทีหลังบรรทัดนี้
+  setSelectValue(document.getElementById('fPoint'), row.pointName);
+  document.getElementById('fSerial').value = row.serial || '';
+  document.getElementById('fDate').value = row.date || '';
+  setSelectValue(document.getElementById('fShift'), row.shift);
+
+  document.getElementById('fCpu').checked = row.cpu === 'ปกติ';
+  document.getElementById('fComputer').checked = row.computer === 'ปกติ';
+  document.getElementById('fScalance').checked = row.scalance === 'ปกติ';
+  document.getElementById('fServer').checked = row.server === 'ปกติ';
+  onCheckItemChange();
+  document.getElementById('fSignature').value = row.signature || '';
+  document.getElementById('fRemarks').value = row.remarks || '';
+
+  // ล็อกช่องที่ใช้ระบุว่าเป็นรายการไหน — เปลี่ยนไม่ได้ในโหมดแก้ไข
+  ['fBuilding', 'fPoint', 'fDate', 'fShift'].forEach(id => { document.getElementById(id).disabled = true; });
+  document.getElementById('editBanner').style.display = '';
+  document.getElementById('submitBtn').textContent = 'บันทึกการแก้ไข';
+
+  resetPhotoCapture(); // จะแสดงรูปเดิมให้อัตโนมัติ
+  setStatus(null, '');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ออกจากโหมดแก้ไข กลับเป็นหน้า "กรอกข้อมูล" ปกติ (ปลดล็อกช่อง คืนข้อความปุ่ม ซ่อนแถบแจ้งเตือน)
+function exitEditMode(){
+  if (!editingRow) return;
+  editingRow = null;
+  ['fBuilding', 'fDate', 'fShift'].forEach(id => { document.getElementById(id).disabled = false; });
+  // fPoint: ปล่อยให้ onBuildingChange() ตัดสินเองว่าควรเปิดหรือปิด (ขึ้นกับว่าเลือกอาคารแล้วหรือยัง)
+  document.getElementById('editBanner').style.display = 'none';
+  document.getElementById('submitBtn').textContent = 'บันทึกลง Google Sheet';
+}
+
+// ปุ่ม "ยกเลิก" ในหน้ากรอกข้อมูล — ถ้ากำลังแก้ไขอยู่ ให้ล้างฟอร์มแล้วกลับไปแท็บ "วันนี้"
+function cancelForm(){
+  const wasEditing = !!editingRow;
+  resetForm();
+  if (wasEditing) showView('today');
 }
 
 function onBuildingChange(){
@@ -968,6 +1116,8 @@ function onCheckItemChange(){
 
 /* ---------- tabs ---------- */
 function showView(name){
+  // ออกจากหน้ากรอกข้อมูลระหว่างแก้ไขค้างอยู่ = ยกเลิกการแก้ไข (ไม่บันทึก) กันฟอร์มค้างโหมดแก้ไขไว้
+  if (name !== 'form' && editingRow) resetForm();
   ['today','form','verify'].forEach(v => {
     document.getElementById('view-' + v).classList.toggle('active', v === name);
     document.getElementById('nav-' + v).classList.toggle('active', v === name);
@@ -998,6 +1148,7 @@ function setStatus(type, text){
 }
 
 function resetForm(){
+  exitEditMode();
   document.getElementById('fBuilding').value = '';
   onBuildingChange();
   document.getElementById('fSerial').value = '';
@@ -1027,36 +1178,56 @@ async function submitForm(){
   const signature = document.getElementById('fSignature').value.trim();
   const remarks = document.getElementById('fRemarks').value.trim();
 
-  if (!building || !pointName) return setStatus('err', 'กรุณาเลือกพื้นที่/อาคาร และจุดตรวจ DCS');
+  // โหมดแก้ไข: อาคาร/จุดตรวจ/วันที่/กะ ถูกล็อกไว้ และจะใช้ค่าจากแถวเดิม (editingRow) ไม่ต้องเช็คจากช่องในฟอร์ม
+  const isEdit = !!editingRow;
+  if (!isEdit) {
+    if (!building || !pointName) return setStatus('err', 'กรุณาเลือกพื้นที่/อาคาร และจุดตรวจ DCS');
+    if (!date) return setStatus('err', 'กรุณาเลือกวันที่ตรวจ');
+    if (!shift) return setStatus('err', 'กรุณาเลือกกะการทำงาน');
+  }
   if (!serial) return setStatus('err', 'กรุณากรอก S/N');
-  if (!date) return setStatus('err', 'กรุณาเลือกวันที่ตรวจ');
-  if (!shift) return setStatus('err', 'กรุณาเลือกกะการทำงาน');
   if (!signature) return setStatus('err', 'กรุณาใส่ชื่อผู้ตรวจเช็ค');
   if ((!cpu || !computer || !scalance || !server) && !remarks) {
     return setStatus('err', 'มีรายการที่ไม่ปกติ (CPU/COMPUTER/SCALANCE/SERVER) กรุณาระบุรายละเอียดในหมายเหตุ');
   }
-  if (!photoDataUrl) return setStatus('err', 'กรุณาถ่ายรูปหน้างานก่อนบันทึก (ต้องถ่ายสดผ่านกล้อง)');
+  // โหมดแก้ไข: ถ้าไม่ได้ถ่ายรูปใหม่ ใช้รูปเดิมได้ / โหมดบันทึกใหม่: ต้องถ่ายรูปเสมอ
+  if (!photoDataUrl && !(isEdit && editingRow.photoUrl)) {
+    return setStatus('err', 'กรุณาถ่ายรูปหน้างานก่อนบันทึก (ต้องถ่ายสดผ่านกล้อง)');
+  }
+  if (cameraStream) return setStatus('err', 'กล้องยังเปิดอยู่ — กด "ถ่ายภาพ" หรือ "ใช้รูปเดิม" ก่อนบันทึก');
 
   if (!isConfigured()) return setStatus('err', 'ยังไม่ได้ตั้งค่า Web App URL — ดูคู่มือติดตั้ง_DCS.md');
 
   const btn = document.getElementById('submitBtn');
   btn.disabled = true;
-  setStatus('loading', 'กำลังบันทึก...');
+  setStatus('loading', isEdit ? 'กำลังบันทึกการแก้ไข...' : 'กำลังบันทึก...');
+
+  // โหมดแก้ไข: ส่ง mode:'update' + rowIndex ของแถวเดิม พร้อมค่าระบุรายการเดิม (อาคาร/จุดตรวจ/วันที่/กะ)
+  // ให้ Code.gs ตรวจทานว่าแถวยังตรงกันและหัวหน้าชุดยังไม่ยืนยัน ก่อนเขียนทับ
+  const payload = isEdit ? {
+    token: CONFIG.token,
+    mode: 'update',
+    rowIndex: editingRow.rowIndex,
+    building: editingRow.building, pointName: editingRow.pointName,
+    date: editingRow.date, shift: editingRow.shift,
+    serial, cpu, computer, scalance, server, signature, remarks,
+    photo: photoDataUrl || '' // ว่าง = ใช้รูปเดิม
+  } : {
+    token: CONFIG.token,
+    building, pointName, serial, date, shift,
+    cpu, computer, scalance, server, signature, remarks,
+    photo: photoDataUrl
+  };
 
   try {
     const res = await fetch(CONFIG.webAppUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        token: CONFIG.token,
-        building, pointName, serial, date, shift,
-        cpu, computer, scalance, server, signature, remarks,
-        photo: photoDataUrl
-      })
+      body: JSON.stringify(payload)
     });
     const data = await res.json();
     if (data.result === 'success') {
-      setStatus('ok', '✓ บันทึกข้อมูลลง Google Sheet เรียบร้อยแล้ว');
+      setStatus('ok', isEdit ? '✓ บันทึกการแก้ไขเรียบร้อยแล้ว' : '✓ บันทึกข้อมูลลง Google Sheet เรียบร้อยแล้ว');
       setTimeout(() => {
         resetForm();
         showView('today'); // บันทึกเสร็จแล้วกลับไปหน้า "วันนี้" ให้เห็นสถานะล่าสุดทันที
@@ -1135,9 +1306,10 @@ function renderTodayList(){
     (MASTER.byBuilding[b] || []).forEach(u => {
       const row = rowMap[b.trim() + '|' + u.pointName.trim() + '|' + shift.trim()];
       if (row) {
-        // ตรวจเช็คแล้ว — แตะเข้าไปดูข้อมูลที่บันทึกไว้ได้ (ดูอย่างเดียว แก้ไขไม่ได้)
+        // ตรวจเช็คแล้ว — แตะเข้าไปดูข้อมูลที่บันทึกไว้ได้ (แก้ไขได้ถ้าหัวหน้าชุดยังไม่ยืนยัน)
+        const lockTag = row.verifiedBy ? ' • 🔒 หัวหน้ายืนยันแล้ว' : ' • ✏️ ยังแก้ไขได้';
         html += '<div class="check-card done clickable" data-rowindex="' + row.rowIndex + '"><div class="check-meta"><div class="check-name">' + escapeHtml_(u.pointName) + '</div>' +
-          '<div class="check-sub">' + (showBuildingTag ? escapeHtml_(b) + ' • ' : '') + escapeHtml_(shift) + '</div></div>' +
+          '<div class="check-sub">' + (showBuildingTag ? escapeHtml_(b) + ' • ' : '') + escapeHtml_(shift) + lockTag + '</div></div>' +
           '<span class="badge done">✓ ตรวจเช็คแล้ว</span></div>';
       } else {
         const attrs = ' data-building="' + escapeHtml_(b) + '"' +
@@ -1155,10 +1327,20 @@ function renderTodayList(){
   container.innerHTML = html || '<div class="empty-state">ยังไม่มีรายชื่อจุดตรวจ DCS ในชีตต้นแบบ (หรืออาคารที่เลือกไม่มีจุดตรวจ)</div>';
 }
 
-// เปิดหน้ารายละเอียด (ดูอย่างเดียว) ของแถวที่แตะเข้ามาในแท็บ "วันนี้" — rowIndex มาจาก data-rowindex ของการ์ดที่แตะ
+// เปิดหน้ารายละเอียดของแถวที่แตะเข้ามาในแท็บ "วันนี้" — rowIndex มาจาก data-rowindex ของการ์ดที่แตะ
+// ถ้าหัวหน้าชุดยังไม่ยืนยัน จะมีปุ่ม "แก้ไขข้อมูล / รูปถ่าย" / ถ้ายืนยันแล้วเป็นดูอย่างเดียว
 function openTodayDetail(rowIndex){
   const row = (todayRowsCache || []).find(r => String(r.rowIndex) === String(rowIndex));
   if (!row) return;
+  todayCurrentRow = row;
+
+  const locked = !!row.verifiedBy;
+  document.getElementById('todayDetailTitle').innerHTML =
+    '<span class="dot">📋</span> ' + (locked ? 'ข้อมูลที่บันทึกไว้ (ดูอย่างเดียว)' : 'ข้อมูลที่บันทึกไว้');
+  document.getElementById('todayDetailState').innerHTML = locked
+    ? '<div class="state-note locked">🔒 หัวหน้าชุด (' + escapeHtml_(row.verifiedBy) + ') ยืนยันการตรวจสอบแล้ว — แก้ไขไม่ได้</div>'
+    : '<div class="state-note editable">⏳ รอหัวหน้าชุดตรวจสอบ — ยังแก้ไขข้อมูลและรูปถ่ายได้</div>';
+  document.getElementById('btnEditRecord').style.display = locked ? 'none' : '';
 
   const fields = [
     ['พื้นที่/อาคาร', row.building],
@@ -1173,8 +1355,9 @@ function openTodayDetail(rowIndex){
     ['ผู้ตรวจเช็ค', row.signature || '-'],
     ['หมายเหตุ', row.remarks || '-']
   ];
+  if (row.editedAt) fields.push(['แก้ไขล่าสุดเมื่อ', formatThaiDateTimeShort(row.editedAt), 'edited']);
   document.getElementById('todayDetailGrid').innerHTML = fields.map(f =>
-    '<div class="ro-field"><div class="ro-label">' + escapeHtml_(f[0]) + '</div><div class="ro-value">' + escapeHtml_(String(f[1])) + '</div></div>'
+    '<div class="ro-field"><div class="ro-label">' + escapeHtml_(f[0]) + '</div><div class="ro-value' + (f[2] ? ' ' + f[2] : '') + '">' + escapeHtml_(String(f[1])) + '</div></div>'
   ).join('');
 
   const photoWrap = document.getElementById('todayPhotoWrap');
@@ -1193,6 +1376,7 @@ function openTodayDetail(rowIndex){
 }
 
 function closeTodayDetail(){
+  todayCurrentRow = null;
   document.getElementById('todayDetailWrap').style.display = 'none';
   document.getElementById('todayListWrap').style.display = '';
 }
@@ -1349,6 +1533,8 @@ async function loadVerify(){
   }
   container.innerHTML = '<div class="empty-state">กำลังโหลด...</div>';
   if (!verifyState.shift) verifyState.shift = detectCurrentShift();
+  // โหลดข้อความ "ส่งรายงานเดือนนี้ล่าสุดเมื่อ ..." แยกไปเงียบๆ ไม่ต้องรอ (ไม่ถ่วงการโหลดรายการด้านล่าง)
+  loadLastReportInfo();
   // ดึงรายชื่อจุดตรวจ DCS ต้นแบบกับผลตรวจของวันที่เลือก "พร้อมกัน" เช่นเดียวกับแท็บ "วันนี้"
   const masterPromise = fetchMasterData().then(() => {
     renderVerifyBuildingPills();
@@ -1377,15 +1563,50 @@ async function loadVerify(){
 // ปุ่ม "ส่งรายงานมาตรฐานประจำเดือนนี้ (Excel)" — สั่งให้ Code.gs รวบรวมผลตรวจของเดือนปัจจุบันที่
 // หัวหน้าชุดตรวจสอบ (ยืนยัน) แล้วเท่านั้น กรอกลงฟอร์มมาตรฐาน F-IN-009 (แยก 2 ไฟล์ตามกลุ่มอาคาร แต่ละไฟล์
 // มีหลายชีต แยกตามจุดตรวจ DCS แต่ละจุด) แล้วส่งเป็นไฟล์ Excel แนบไปกับอีเมลที่ตั้งไว้ล่วงหน้าในโค้ด (REPORT_EMAIL_TO)
+let reportSending = false; // true ระหว่างกำลังส่งรายงาน — กันไม่ให้ข้อความ "ส่งล่าสุดเมื่อ" มาทับข้อความ "กำลังส่ง"
+let reportInfoSeq = 0;      // เลขลำดับคำขอ "ส่งล่าสุดเมื่อ" — ผลที่ตอบกลับมาช้า (ของคำขอเก่า) จะถูกทิ้งไป
+
+function setReportStatus(type, text){
+  const statusEl = document.getElementById('reportStatusMsg');
+  statusEl.className = 'status-msg' + (type ? ' ' + type : '');
+  statusEl.textContent = text || '';
+}
+
+// ข้อความใต้ปุ่มส่งรายงาน: ถ้าเดือนนี้เคยส่งแล้ว (สีเขียว) "ส่งรายงานเดือนนี้ล่าสุดเมื่อ 16 ธ.ค. 2569 21:13"
+// ถ้ายังไม่เคยส่ง (สีเทา) "ยังไม่ได้ส่งรายงานของเดือนนี้"
+function showLastReportInfo(iso){
+  if (iso) setReportStatus('ok', 'ส่งรายงานเดือนนี้ล่าสุดเมื่อ ' + formatThaiDateTimeShort(iso));
+  else setReportStatus('loading', 'ยังไม่ได้ส่งรายงานของเดือนนี้');
+}
+
+// ดึงเวลาที่ส่งรายงานของเดือนปัจจุบันสำเร็จล่าสุดจาก Code.gs (mode=lastReport) — เก็บไว้ฝั่งเซิร์ฟเวอร์
+// ทุกเครื่องจึงเห็นเวลาเดียวกัน ไม่ว่าใครเป็นคนกดส่ง
+async function loadLastReportInfo(){
+  if (!isConfigured() || reportSending) return;
+  const seq = ++reportInfoSeq;
+  try {
+    const now = new Date();
+    const url = new URL(CONFIG.webAppUrl);
+    url.searchParams.set('token', CONFIG.token);
+    url.searchParams.set('mode', 'lastReport');
+    url.searchParams.set('year', now.getFullYear());
+    url.searchParams.set('month', now.getMonth() + 1);
+    url.searchParams.set('_', Date.now()); // กันเบราว์เซอร์/Google แคชผลลัพธ์เก่า
+    const res = await fetch(url.toString(), { cache: 'no-store' });
+    const data = await res.json();
+    if (seq !== reportInfoSeq || reportSending) return; // มีคำขอใหม่กว่า หรือกำลังส่งรายงานอยู่ ไม่ต้องทับ
+    if (data.result === 'success') showLastReportInfo(data.lastSentAt || '');
+  } catch (err) {
+    // โหลดไม่สำเร็จก็ปล่อยไว้เงียบๆ ไม่กระทบการใช้งานหลักของแท็บนี้
+  }
+}
+
 async function sendMonthlyReport(){
   if (!isConfigured()) return;
   const btn = document.getElementById('btnSendMonthlyReport');
-  const statusEl = document.getElementById('reportStatusMsg');
-  const setReportStatus = (type, text) => {
-    statusEl.className = 'status-msg' + (type ? ' ' + type : '');
-    statusEl.textContent = text || '';
-  };
 
+  reportSending = true;
+  reportInfoSeq++; // ยกเลิกผลของคำขอ "ส่งล่าสุดเมื่อ" ที่อาจค้างอยู่ ไม่ให้มาทับข้อความระหว่าง/หลังส่ง
   btn.disabled = true;
   setReportStatus('loading', 'กำลังสร้างและส่งรายงาน... (อาจใช้เวลาสักครู่ถ้ามีจุดตรวจ DCS หลายจุด)');
   try {
@@ -1402,7 +1623,9 @@ async function sendMonthlyReport(){
     });
     const data = await res.json();
     if (data.result === 'success') {
-      setReportStatus('ok', '✓ ส่งรายงานไปยังอีเมลเรียบร้อยแล้ว');
+      // ใช้เวลาที่ Code.gs บันทึกไว้จริง (ถ้าไม่มีส่งกลับมา ใช้เวลาของเครื่องแทน)
+      const sentAt = data.lastSentAt || new Date().toISOString();
+      setReportStatus('ok', '✓ ส่งรายงานไปยังอีเมลเรียบร้อยแล้ว\nส่งรายงานเดือนนี้ล่าสุดเมื่อ ' + formatThaiDateTimeShort(sentAt));
     } else {
       setReportStatus('err', 'ส่งรายงานไม่สำเร็จ: ' + (data.message || ''));
     }
@@ -1410,6 +1633,7 @@ async function sendMonthlyReport(){
     setReportStatus('err', 'เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่');
   } finally {
     btn.disabled = false;
+    reportSending = false;
   }
 }
 
@@ -1432,8 +1656,10 @@ function openVerifyDetail(rowIndex){
     ['ผู้ตรวจเช็ค (พนักงาน)', row.signature || '-'],
     ['หมายเหตุ', row.remarks || '-']
   ];
+  // ให้หัวหน้าชุดเห็นว่ารายการนี้พนักงานเคยแก้ไขมา (และแก้ล่าสุดเมื่อไร)
+  if (row.editedAt) fields.push(['✏️ พนักงานแก้ไขข้อมูลล่าสุดเมื่อ', formatThaiDateTimeShort(row.editedAt), 'edited']);
   document.getElementById('verifyDetailGrid').innerHTML = fields.map(f =>
-    '<div class="ro-field"><div class="ro-label">' + escapeHtml_(f[0]) + '</div><div class="ro-value">' + escapeHtml_(String(f[1])) + '</div></div>'
+    '<div class="ro-field"><div class="ro-label">' + escapeHtml_(f[0]) + '</div><div class="ro-value' + (f[2] ? ' ' + f[2] : '') + '">' + escapeHtml_(String(f[1])) + '</div></div>'
   ).join('');
 
   const photoWrap = document.getElementById('verifyPhotoWrap');
@@ -1512,6 +1738,9 @@ async function submitVerify(){
         pointName: verifyCurrentRow.pointName,
         date: verifyCurrentRow.date,
         shift: verifyCurrentRow.shift,
+        // เวลาแก้ไขล่าสุดของข้อมูลชุดที่หัวหน้าชุดเห็นอยู่บนจอ — ถ้าพนักงานแก้ไขหลังจากนี้
+        // Code.gs จะไม่ยอมให้ยืนยัน (กันยืนยันข้อมูลชุดเก่าที่ไม่ใช่ข้อมูลล่าสุด)
+        editedAt: verifyCurrentRow.editedAt || '',
         verifiedBy: verifierName
       })
     });
